@@ -29,12 +29,7 @@
   --bg-surface:     #ffffff;          /* card / sidebar / topbar */
   --bg-subtle:      #efeae0;          /* hover / muted block */
   --chat-bg:        var(--bg-subtle);  /* message column — must differ from --bg and --bg-surface */
-  /* What is painted on it: the weather card's riverfront, washed out with the
-     column's own colour so that text set straight on it keeps 4.5:1. */
-  --chat-wash:      linear-gradient(rgba(239, 234, 224, .92), rgba(239, 234, 224, .84) 35%, rgba(239, 234, 224, .70) 75%, rgba(239, 234, 224, .70));
-  --chat-ground:    url(/weather/wide-ground-day.webp);
-  --chat-clouds:    url(/weather/wide-back-day.webp);
-  --chat-sky:       linear-gradient(#efeae0, #a9cfe2 55%, #f5e2b9 85%);
+  --chat-art:       url(/chat/stl-day.webp);   /* St. Louis line drawings laid over it, see .fr-msgs */
 
   /* Text — every value here clears WCAG AA (4.5:1) on --bg-surface,
      --bg-page and --bg-subtle, so muted text is never below the floor. */
@@ -1665,10 +1660,7 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   --bg-page:        #0f172a;
   --bg-surface:     #1e293b;
   --bg-subtle:      #2d3f56;          /* --chat-bg follows it: the column is a lighter slate, bubbles sit darker on it */
-  --chat-wash:      linear-gradient(rgba(45, 63, 86, .80), rgba(45, 63, 86, .70) 35%, rgba(45, 63, 86, .50) 75%, rgba(45, 63, 86, .50));
-  --chat-ground:    url(/weather/wide-ground-night.webp);
-  --chat-clouds:    url(/weather/wide-stars.webp);
-  --chat-sky:       url(/weather/wide-sky-night.webp);
+  --chat-art:       url(/chat/stl-night.webp);
   --text-primary:   #e2e8f0;
   --text-secondary: #c8d3e1;
   --text-muted:     #a3b1c6;   /* 4.94:1 on subtle — #94a3b8 was 4.19 */
@@ -3071,18 +3063,10 @@ button.fr-chip:hover { filter: brightness(.96); }
 /* The column is its own surface (--chat-bg), never the page colour: on a
    phone the pane fills the screen, and a field the same tone as the page
    around it read as a card lost on the page rather than a conversation.
-   The painting belongs to the pane and not to the messages, so it stays put
-   while they scroll and nothing is painted again; the Arch keeps to the
-   middle of a phone and right of the middle on a wide pane. */
-.fr-msgs, .fr-empty--pane {
-  background:
-    var(--chat-wash),
-    var(--chat-ground) 69% 100% / max(1360px, 160%) auto no-repeat,
-    var(--chat-clouds) 45% 24px / max(1360px, 160%) auto no-repeat,
-    var(--chat-sky) 0 0 / 100% 100% no-repeat,
-    var(--chat-bg);
-}
-/* Words set straight on the painting, with no bubble behind them. */
+   The drawings belong to the pane and not to the messages, so they stay put
+   while those scroll. The tile is 1620px, three times its size here. */
+.fr-msgs, .fr-empty--pane { background: var(--chat-art) 0 0 / 540px 540px repeat var(--chat-bg); }
+/* Words set straight on the drawings, with no bubble behind them. */
 .fr-msgs .fr-from > div > b, .fr-msgs .fr-msg--card > small, .fr-msgs .fr-msg__more,
 .fr-msgs .fr-empty, .fr-empty--pane, .fr-empty--pane > p { color: var(--text-primary); }
 .fr-msgs { flex: 1; min-height: 0; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
