@@ -226,6 +226,39 @@ def add_member(gid):
     return jsonify({'ok': True, 'member': _enrich_user(u)}), 201
 
 
+@groups_bp.route('/<gid>/invites', methods=['GET'])
+@login_required
+def invite_status(gid):
+    """What an invite card needs to know now, for members and the people asked."""
+    from . import moderation_db
+    me = request.current_user['username']
+    invite = market_db.get_group_invite(gid, me, moderation_db.blocked_pairs(me))
+    if not invite:
+        return jsonify({'ok': False, 'code': 'GROUP_NOT_FOUND', 'error': 'Group not found'}), 404
+    return jsonify({'ok': True, **invite})
+
+
+@groups_bp.route('/<gid>/invites', methods=['POST'])
+@login_required
+def invite_friends(gid):
+    """Ask friends in with a card in the chat; they join by saying yes. `{to: [username]}`."""
+    from . import chat_invites, moderation_db
+    me = request.current_user['username']
+    to = _body().get('to')
+    if not chat_invites.valid_to(to):
+        return jsonify({'ok': False, 'code': 'INVALID_FIELDS', 'error': 'Some fields are invalid'}), 400
+    _require_owner(gid, me)
+    if not all(market_db.are_friends(me, u) for u in to):
+        return jsonify({'ok': False, 'code': 'NOT_FRIENDS', 'error': 'You can only invite friends'}), 403
+    # Saved before the card is sent: a card reads its invite as soon as it is on screen.
+    group = market_db.invite_to_group(gid, me, set(to) - moderation_db.blocked_pairs(me))
+    name = group['name']
+    if not chat_invites.send(request.current_user, to, 'group_invite', {'group': gid, 'name': name}, gid, group['members'],
+                             f'Invited you to the group {name}', f'邀你加入群聊「{name}」'):
+        return jsonify({'ok': False, 'code': 'NOT_FRIENDS', 'error': 'You can only invite friends'}), 403
+    return jsonify({'ok': True})
+
+
 @groups_bp.route('/<gid>/members/<username>', methods=['DELETE'])
 @login_required
 def remove_member(gid, username):
@@ -427,7 +460,11 @@ def join(gid):
         data = {}
     if not isinstance(data, dict):
         raise market_db.GroupError('JSON object required')
-    result = market_db.join_group(gid, me, data.get('message', ''))
+    from . import moderation_db
+    blocked = moderation_db.blocked_pairs(me)
+    if data.get('invited') and not market_db.get_group_invite(gid, me, blocked):
+        raise market_db.GroupError('Group not found', 404)   # a used card must not turn into a request to join
+    result = market_db.join_group(gid, me, data.get('message', ''), blocked)
     if result['my_status'] == 'pending':
         g = market_db.get_group(gid)
         if g:

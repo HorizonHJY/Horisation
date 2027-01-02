@@ -91,6 +91,11 @@ for (const { name, width, height, touch, theme, lang } of [
   }
   const pick = (n) => press(page.locator('.fr-act .fr-menu__item').nth(n))    // reply, copy, recall
   const last = () => mock.calls.at(-1)
+  /** `check` for what comes after a request: a slow runner gets up to 3 s, not a fixed sleep. */
+  const comes = async (ok, what) => {
+    for (let n = 0; n < 60 && !await ok(); n++) await sleep(50)
+    check(await ok(), what)
+  }
   const [GROUPS, PRIVATE, FRIENDS] = [0, 1, 2].map(n => page.locator('.fr-sec--fold').nth(n))
   /** A finger across a row by `dx`. Real input in Chromium, pointer events in WebKit (see `finger`). */
   const swipe = async (row, dx) => {
@@ -218,18 +223,16 @@ for (const { name, width, height, touch, theme, lang } of [
     await press(plus)
     await press(grid.getByText('🎉', { exact: true }))
     await page.waitForSelector('.fr-act', { state: 'detached' })
-    check(last()?.[1] === '/api/friends/messages/121/reaction' && last()[2].emoji === '🎉', `emoji not sent: ${last()}`)
-    await sleep(100)
-    check(await bubble(LONG).locator('.fr-react').allTextContents().then(x => x.join()) === '🎉', 'an emoji from the + does not show under the message')
+    await comes(() => last()?.[1] === '/api/friends/messages/121/reaction' && last()[2].emoji === '🎉', 'the emoji is not sent')
+    await comes(() => bubble(LONG).locator('.fr-react').allTextContents().then(x => x.join() === '🎉'), 'an emoji from the + does not show under the message')
     await shot('4c-emoji')
     await openMenu(LONG)
     await press(faces.nth(6))
     await page.waitForSelector('.fr-act', { state: 'detached' })
-    check(last()?.[1] === '/api/friends/messages/121/reaction' && last()[2].emoji === 'question', `reaction not sent: ${last()}`)
-    await sleep(100)
-    check(await bubble(LONG).locator('.fr-react').count() === 1, 'a second reaction does not replace the first')
+    await comes(() => last()?.[1] === '/api/friends/messages/121/reaction' && last()[2].emoji === 'question', 'the reaction is not sent')
+    await comes(() => bubble(LONG).locator('.fr-react').allTextContents().then(x => x.length === 1 && x[0] !== '🎉'), 'a second reaction does not replace the first')
     await press(bubble(LONG).locator('.fr-react'))
-    check(last()[2].emoji === null, 'pressing your own reaction does not take it back')
+    await comes(() => last()[2].emoji === null, 'pressing your own reaction does not take it back')
 
     // Low in the chat the menu is above the message; the + must not move away from the finger.
     await openMenu(125)
@@ -283,7 +286,7 @@ for (const { name, width, height, touch, theme, lang } of [
     check(await page.locator('.fr-act .fr-menu__item').count() === 3, 'your own message has no recall')
     await pick(2)
     await page.waitForFunction(() => document.querySelectorAll('.fr-recalled').length === 2)
-    check(last()[0] === 'DELETE' && last()[1] === '/api/friends/messages/122', `recall not sent: ${last()}`)
+    await comes(() => last()[0] === 'DELETE' && last()[1] === '/api/friends/messages/122', 'the recall is not sent')
     check(await bubble(900).locator('.fr-quote:disabled').count() === 1, 'a quote still shows the recalled text')
     await push('chat_message_update', { ...msg, content: '', deleted_at: new Date().toISOString() })
     await page.waitForFunction(() => document.querySelectorAll('.fr-recalled').length === 3)
@@ -384,7 +387,7 @@ for (const { name, width, height, touch, theme, lang } of [
     await press(plus)
     check(await onScreen(), 'group: the emoji are partly off the screen')
     await press(grid.locator('button').first())
-    check(last()[1].endsWith('/messages/1/reaction') && last()[2].emoji === '😀', `group: emoji not sent: ${last()}`)
+    await comes(() => last()[1].endsWith('/messages/1/reaction') && last()[2].emoji === '😀', 'group: the emoji is not sent')
     await openMenu(1)
     await pick(0)
     await page.keyboard.type('OK 456')

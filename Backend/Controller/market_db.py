@@ -2623,7 +2623,7 @@ class GroupJoinRequest(Base):
     group_id = Column(String(36), ForeignKey('groups.id', ondelete='CASCADE'), nullable=False, index=True)
     username = Column(String(100), nullable=False, index=True)
     message = Column(String(200))
-    status = Column(String(10), nullable=False, default='pending')
+    status = Column(String(10), nullable=False, default='pending')  # 'invited': the owner asked them, they have not joined
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     decided_by = Column(String(100))
     decided_at = Column(DateTime)
@@ -3026,9 +3026,12 @@ def get_group_members(gid):
 
 
 def _admit_group_member(s, g, username, decided_by):
+    """An invite is used up too: someone removed later needs a new one."""
     _check_group_capacity(s, g)
     s.add(GroupMember(group_id=g.id, username=username))
-    s.query(GroupJoinRequest).filter_by(group_id=g.id, username=username, status='pending').update(
+    s.query(GroupJoinRequest).filter(
+        GroupJoinRequest.group_id == g.id, GroupJoinRequest.username == username,
+        GroupJoinRequest.status.in_(('pending', 'invited'))).update(
         {'status': 'accepted', 'decided_by': decided_by, 'decided_at': datetime.utcnow()})
     s.add(GroupMessage(group_id=g.id, sender=username, content=f'{username} joined the group.', kind='system'))
     g.updated_at = datetime.utcnow()
@@ -3041,6 +3044,35 @@ def add_group_member(gid, username, owner=None):
             return False
         _admit_group_member(s, g, username, owner)
         return True
+
+
+def _is_invited(s, g, username, blocked):
+    return g.owner not in blocked and s.query(GroupJoinRequest).filter_by(
+        group_id=g.id, username=username, status='invited').first() is not None
+
+
+def invite_to_group(gid, owner, usernames):
+    """Let each of `usernames` in when they say yes. Asking twice is harmless."""
+    with _group_write() as s:
+        g = _owner_group(s, gid, owner)
+        _check_group_capacity(s, g)
+        members = {u for u, in s.query(GroupMember.username).filter_by(group_id=gid)}
+        for username in set(usernames) - members:
+            if not _is_invited(s, g, username, ()):
+                s.add(GroupJoinRequest(group_id=gid, username=username, status='invited', decided_by=owner))
+        return {'name': g.name, 'members': members}
+
+
+def get_group_invite(gid, username, blocked=()):
+    """The group as an invite card shows it now; None to anyone neither in it nor asked."""
+    with Session() as s:
+        g = s.query(Group).filter_by(id=gid, archived_at=None).first()
+        joined = s.query(GroupMember).filter_by(group_id=gid, username=username).first() is not None
+        if not g or not (joined or _is_invited(s, g, username, blocked)):
+            return None
+        count = _member_count(s, gid)
+        return {'joined': joined, 'full': g.max_members is not None and count >= g.max_members,
+                'name': g.name, 'cover_url': g.cover_url, 'member_count': count}
 
 
 def remove_group_member(gid, username):
@@ -3086,12 +3118,16 @@ def delete_group(gid):
         return True
 
 
-def join_group(gid, username, message=''):
+def join_group(gid, username, message='', blocked=()):
+    """An invite from the owner opens any group, unless one of the two is in `blocked`."""
     if not isinstance(message, str) or len(message.strip()) > 200:
         raise GroupError('message must be text (max 200 characters)')
     with _group_write() as s:
         g = _active_group(s, gid)
         if s.query(GroupMember).filter_by(group_id=gid, username=username).first():
+            return {'my_status': 'member'}
+        if _is_invited(s, g, username, blocked):
+            _admit_group_member(s, g, username, username)
             return {'my_status': 'member'}
         if g.visibility == 'private':
             raise GroupError('Group not found', 404)

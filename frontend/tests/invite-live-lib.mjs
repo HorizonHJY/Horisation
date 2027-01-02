@@ -5,6 +5,7 @@
 //   RI_ACCOUNTS         JSON file {"username": "password", ...}
 //   RI_WIDTH, RI_LANG, RI_THEME   390 | 1440, zh | en, light | dark
 //   SHOT_DIR            where images go (default: the OS temp directory)
+//   BROWSER             chromium (default) | webkit, the engine the iOS app uses
 //   PLAYWRIGHT_MODULE, CHROME_PATH   as in tests/README.md
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
@@ -19,8 +20,8 @@ export const width = Number(process.env.RI_WIDTH || 390), phone = width < 768
 export const lang = process.env.RI_LANG === 'en' ? 'en' : 'zh', theme = process.env.RI_THEME === 'dark' ? 'dark' : 'light'
 const out = process.env.SHOT_DIR || path.join(os.tmpdir(), 'invite-shots')
 await fs.mkdir(out, { recursive: true })
-const { chromium } = await loadPlaywright()
-export const browser = await launchBrowser(chromium)
+const pw = await loadPlaywright()
+export const browser = await launchBrowser((pw.default || pw)[process.env.BROWSER || 'chromium'])
 export const problems = []
 export const ok = label => console.log('  ok', label)
 
@@ -36,13 +37,21 @@ export async function open([username, password]) {
   await context.request.put(`${base}/api/auth/accept-terms`)
   await context.request.patch(`${base}/api/auth/me/settings`, { data: { lang, theme } })
   const page = await context.newPage()
-  page.on('pageerror', e => problems.push(`${username}: ${e.message}`))
-  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|WebSocket/.test(m.text())) problems.push(`${username}: ${m.text().slice(0, 200)}`) })
+  context.on('weberror', e => problems.push(`${username}: ${e.error().message}`))
+  // WebKit names the viewport key it does not know; index.html sets it on purpose.
+  context.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|WebSocket|interactive-widget/.test(m.text())) problems.push(`${username}: ${m.text().slice(0, 200)}`) })
   const call = async (method, url, data) => {
     const r = await context.request.fetch(base + url, { method, data })
     return { status: r.status(), ...(await r.json().catch(() => ({}))) }
   }
   return { username, page, call }
+}
+/** Everyone in `others` becomes a friend of `host`. */
+export async function befriend(host, others) {
+  for (const p of others) {
+    await host.call('POST', '/api/friends/requests', { to_user: p.username })
+    for (const r of (await p.call('GET', '/api/friends/requests/pending')).requests) await p.call('PUT', `/api/friends/requests/${r.id}`, { action: 'accept' })
+  }
 }
 export const shot = async (p, name) => { await sleep(350); await p.page.screenshot({ path: path.join(out, `${width}-${lang}-${theme}-${name}.png`) }) }
 export const wide = async (p, where) => assert.ok(await p.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${where}: the page scrolls sideways`)

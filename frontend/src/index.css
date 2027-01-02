@@ -6787,7 +6787,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .bill-friends__actions { display: flex; justify-content: flex-end; gap: 8px; }
 .bill-friends__actions .btn { min-width: 104px; min-height: var(--tap-min, 44px); }
 
-/* Ask friends into a game room or onto a bill: the same picker as a dialog, and
+/* Ask friends into a game room, onto a bill or into a group: the same picker as a dialog, and
    the card it leaves in the chat (InviteFriends.jsx, InviteCard.jsx). */
 .invite-dialog .modal-content { padding: 24px; border: 0; border-radius: 16px; background: var(--bg-surface); color: var(--text-primary); }
 .invite-dialog h2 { margin: 0 0 16px; font-size: 1.15rem; }
@@ -6797,12 +6797,14 @@ button.fr-chip:hover { filter: brightness(.96); }
   display: flex; flex-wrap: wrap; align-items: center; width: 248px; max-width: 100%; overflow: hidden;
   border: 1px solid var(--border-medium); border-radius: 14px; background: var(--bg-surface);
   color: var(--text-primary); text-decoration: none !important; box-shadow: 0 4px 16px rgba(26, 26, 26, .06);
+  padding: 0; font: inherit; text-align: left;
 }
 .invite-card img { display: block; width: 100%; aspect-ratio: 2; object-fit: cover; }
 .invite-card__icon {
   display: grid; place-items: center; width: 44px; height: 44px; margin: 12px 0 12px 12px; border-radius: 12px;
   background: var(--bg-subtle); color: var(--accent-text);
 }
+.invite-card__icon:has(.fr-av) { border-radius: 50%; }
 .invite-card__icon ~ .invite-card__text { padding-left: 12px; }
 .invite-card__icon ~ .invite-card__text small { font-family: inherit; letter-spacing: 0; }
 .invite-card__text { flex: 1; display: grid; gap: 4px; padding: 12px 8px 12px 16px; min-width: 0; }

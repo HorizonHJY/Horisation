@@ -11,6 +11,7 @@ import json
 import os
 import secrets
 import sys
+from itertools import cycle
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.chdir(ROOT)
@@ -29,7 +30,7 @@ def main(out, players=10, port=5411):
         if s.query(db.User).count():
             sys.exit('_data/market.db already has accounts: not a throw-away database')
     accounts = {f'cat{i + 1}': secrets.token_urlsafe(9) for i in range(int(players))}
-    for (name, password), shown in zip(accounts.items(), NAMES):
+    for (name, password), shown in zip(accounts.items(), cycle(NAMES)):
         db.db_create_user(name, password, 'user', display_name=shown)
     from app import app, socketio
     with open(out, 'w', encoding='utf-8') as f:
