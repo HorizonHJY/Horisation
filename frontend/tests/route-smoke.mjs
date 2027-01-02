@@ -111,7 +111,7 @@ try {
             // Let lazy effects (deck layout, socket mocks, redirects) settle.
             await sleep(600)
             if (route === '/friends') {
-              await page.locator('.fr-conv').filter({ hasText: 'Mia' }).click()
+              await page.locator('.fr-conv').filter({ hasText: 'Mia' }).first().click()
               await page.locator('.offer-card').first().waitFor({ timeout: 10_000 })
             }
             if (OFFER_ROUTES.has(route)) {

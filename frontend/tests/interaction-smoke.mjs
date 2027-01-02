@@ -250,7 +250,7 @@ const offersMarket = async ({ page, context, check, dict, shot }) => {
 const offersChatSeller = async ({ page, context, check, dict, shot }) => {
   const { offer, posts } = await mockOffers(context, { owner: true })
   await page.goto(server.base + '/friends', { waitUntil: 'networkidle' })
-  await page.locator('.fr-conv').filter({ hasText: 'Mia' }).click()
+  await page.locator('.fr-conv').filter({ hasText: 'Mia' }).first().click()
   const card = page.locator('.offer-card:not(.offer-card--update)').first()
   await card.waitFor()
   const accept = card.getByRole('button', { name: dict.market.offer.accept, exact: true })
@@ -276,7 +276,7 @@ const offersChatSeller = async ({ page, context, check, dict, shot }) => {
 const offersChatBuyer = async ({ page, context, check, dict, shot }) => {
   await mockOffers(context, { status: 'accepted' })
   await page.goto(server.base + '/friends', { waitUntil: 'networkidle' })
-  await page.locator('.fr-conv').filter({ hasText: 'Mia' }).click()
+  await page.locator('.fr-conv').filter({ hasText: 'Mia' }).first().click()
   const card = page.locator('.offer-card:not(.offer-card--update)').first()
   await card.waitFor()
   await page.locator('.offer-card--update').waitFor()

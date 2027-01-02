@@ -3,7 +3,7 @@ import { PageHead } from '../components/PageShell'
 import { SearchBox, Toast, useToast } from '../components/ModuleShell'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import { Avatar, ChatHead, RowMenu, SendButton, StickerPanel, dayLabel, listTime } from '../components/ChatParts'
+import { Avatar, ChatHead, RowMenu, SendButton, StickerPanel, SwipeRow, dayLabel, listTime } from '../components/ChatParts'
 import { ChatBubble, RecalledLine, ReplyBar, messageActions, useJumpToMessage } from '../components/ChatBubble'
 import AddFriendButton from '../components/AddFriendButton'
 import { useSocket, useSocketEvent } from '../components/SocketProvider'
@@ -32,13 +32,14 @@ import { GroupCreate, GroupFinder, GroupPane, displayNameOr, useGroupCategories 
  *
  * On a desktop the list is on the left and the conversation on the right; on
  * a phone it is one at a time. The list holds, in this order: requests waiting
- * for an answer, the groups (a section that folds), the private chats
- * (friends, and people who are not, since Market lets anyone write), then the
- * friends nobody has written to yet. Each section is by last message. The + adds a friend, finds a group or
- * starts one. The group side of the pane is in Groups.jsx.
+ * for an answer, then three sections that fold: the groups, the private chats
+ * (friends, and people who are not, since Market lets anyone write), both by
+ * last message, and every friend by name. A private chat can be cleared from
+ * its row, from its ··· menu, or all of them from the heading. The + adds a
+ * friend, finds a group or starts one. The group side of the pane is in
+ * Groups.jsx.
  */
 
-const GROUPS_FOLDED_KEY = 'chats.groupsFolded'
 const GROUP_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 // Single-pane breakpoint; must match the `@media (max-width: 1023.98px)`
@@ -789,6 +790,33 @@ function ChatRow({ avatar, name, time, last, count = 0, current, onClick, childr
   )
 }
 
+/** A heading of the list and the rows it folds away; the browser remembers it.
+    Folded, it shows `unread`. While searching it is open and `locked`. */
+function ListSection({ id, label, locked, unread, action, children }) {
+  const key = `chats.${id}Folded`
+  const [folded, setFolded] = useState(() => {
+    try { return localStorage.getItem(key) === '1' } catch { return false }
+  })
+  if (children.length === 0) return null
+  const open = !folded || locked
+  const toggle = () => {
+    setFolded(!folded)
+    try { localStorage.setItem(key, folded ? '0' : '1') } catch { /* private mode */ }
+  }
+  return (
+    <>
+      <div className="fr-sec__head">
+        <button type="button" className="fr-sec fr-sec--fold" onClick={toggle} aria-expanded={open} disabled={locked}>
+          <i className="fas fa-chevron-down" aria-hidden="true" />{label}
+          {!open && unread > 0 && <UnreadCount count={unread} />}
+        </button>
+        {action}
+      </div>
+      {open && children}
+    </>
+  )
+}
+
 export default function Friends() {
   const { user } = useAuth()
   const { t, fmt, lang } = useI18n()
@@ -812,9 +840,6 @@ export default function Friends() {
   // { kind: 'group', group, from? } | { kind: 'find' } | { kind: 'create' }
   const [side, setSide]               = useState(null)
   const [groups, setGroups]           = useState([])
-  const [groupsFolded, setGroupsFolded] = useState(() => {
-    try { return localStorage.getItem(GROUPS_FOLDED_KEY) === '1' } catch { return false }
-  })
   const categories                    = useGroupCategories()
   const [conversations, setConversations] = useState([])
   const [friends, setFriends]         = useState([])
@@ -848,6 +873,7 @@ export default function Friends() {
   const [contactStatusMap, setContactStatusMap] = useState({})
   const [remarkFor, setRemarkFor] = useState(null)               // the friend whose remark is being written
   const [confirmUnfriend, setConfirmUnfriend] = useState(null)   // { username, display_name }
+  const [confirmClear, setConfirmClear] = useState(null)   // whose chat to clear, or {} for all of them
   // Someone clicked Share but has no phone/WeChat on their own profile:
   // nudge them to fill one first, since the other side will see a blank card.
   // Shape: { reqId, fromUser } | null
@@ -1360,6 +1386,20 @@ export default function Friends() {
     } else flash(d.error, 'danger')
   }
 
+  const clearChats = async () => {
+    const { username } = confirmClear   // none: every private chat
+    const d = await api.delete(username ? `/api/friends/${username}/history` : '/api/friends/conversations')
+    setConfirmClear(null)
+    if (!d.ok) { flash(d.error, 'danger'); return }
+    if (!username || activeChatRef.current?.username === username) {
+      setChatHistory([])
+      setChatHasMore(false)
+      setReplyTo(null)
+    }
+    loadConversations()
+    refreshNotifications()
+  }
+
   const loadHistory = async (person) => {
     setChatLoad({})
     const d = await api.get(`/api/friends/${person.username}/history?limit=50`)
@@ -1841,6 +1881,7 @@ export default function Friends() {
     } else if (!sentSet.has(p.username)) {
       items.push({ label: t('friends.menu.addFriend'), icon: 'fa-user-plus', onClick: () => sendRequest(p.username) })
     }
+    if (chatHistory.length > 0) items.push({ label: t('friends.clear.menu'), icon: 'fa-broom', danger: true, onClick: () => setConfirmClear(p) })
     return items
   }
 
@@ -1874,16 +1915,11 @@ export default function Friends() {
   const newestFirst = (a, b) => parseTs(b.last_at || 0) - parseTs(a.last_at || 0)
   const groupRows = groups.filter(g => matches(g.name)).sort(newestFirst)
   const chatRows  = conversations.filter(c => matches(nameOf(c), c.display_name, c.username)).sort(newestFirst)
-  // Looking for something shows every match, folded or not.
-  const showGroups   = !groupsFolded || !!chatFilter.trim()
-  const groupsUnread = groupRows.reduce((n, g) => n + (groupUnread[g.id] || 0), 0)
-  const foldGroups = () => {
-    setGroupsFolded(!groupsFolded)
-    try { localStorage.setItem(GROUPS_FOLDED_KEY, groupsFolded ? '0' : '1') } catch { /* private mode */ }
-  }
+  const searchingChats = !!chatFilter.trim()
   const talkedTo = new Set(conversations.map(c => c.username))
-  const friendsNoChat = friends
-    .filter(f => !talkedTo.has(f.username) && matches(nameOf(f), f.display_name, f.username))
+  // A search shows a person once: their chat, or the friend when there is none.
+  const friendRows = friends
+    .filter(f => !(searchingChats && talkedTo.has(f.username)) && matches(nameOf(f), f.display_name, f.username))
     .sort((a, b) => nameOf(a).localeCompare(nameOf(b)))
 
   const chatNameOf = (username) => username === user.username ? t('friends.you') : nameOf(activeChat)
@@ -1986,6 +2022,16 @@ export default function Friends() {
         />
       )}
 
+      {confirmClear && (
+        <ConfirmDialog
+          title={confirmClear.username ? t('friends.clear.title', { name: nameOf(confirmClear) }) : t('friends.clear.allTitle')}
+          message={t(confirmClear.username ? 'friends.clear.message' : 'friends.clear.allMessage')}
+          confirmLabel={t('friends.clear.do')}
+          onConfirm={clearChats}
+          onClose={() => setConfirmClear(null)}
+        />
+      )}
+
       {approvePrompt && (
         <Modal onClose={() => setApprovePrompt(null)} title={t('friends.contact.addFirstTitle')} scrollable={false}>
           {({ titleId }) => (
@@ -2085,56 +2131,65 @@ export default function Friends() {
 
           ) : view === 'list' ? (
             <div className="fr-list" role="list">
-              {!chatFilter.trim() && (
+              {!searchingChats && (
                 <ChatRow avatar={<span className="fr-bell"><i className="fas fa-bell" aria-hidden="true" /></span>}
                          name={t('friends.requests.title')} count={requests.length}
                          last={requests[0] ? t(requests[0].line, { name: senderOf(requests[0]), group: requests[0].group_name })
                                            : t('friends.requests.empty')}
                          onClick={() => setView('requests')} />
               )}
-              {groupRows.length > 0 && (
-                <button type="button" className="fr-sec fr-sec--fold" onClick={foldGroups} aria-expanded={showGroups} disabled={!!chatFilter.trim()}>
-                  <i className="fas fa-chevron-down" aria-hidden="true" />{t('friends.chats.groupsSection')}
-                  {!showGroups && groupsUnread > 0 && <UnreadCount count={groupsUnread} />}
-                </button>
-              )}
-              {showGroups && groupRows.map(g => (
-                <ChatRow key={g.id} current={side?.group?.id === g.id}
-                         avatar={<Avatar square display={g.name} avatar={g.cover_url} size={44} />}
-                         name={g.name} time={listTime(g.last_at, t, fmt)} count={groupUnread[g.id]}
-                         last={g.last_content
-                           ? <>{g.replied_to_me && groupUnread[g.id] > 0 && <b className="fr-conv__reply">{t('friends.chats.repliedToYou')} </b>}
-                               {g.last_sender === user.username ? t('friends.youPrefix') : t('friends.chats.from', { name: displayNameOr(g.last_sender_display, t('groups.neutralLabel')) })}
-                               <StickerText text={g.last_content} /></>
-                           : t('groups.noMessages')}
-                         onClick={() => openSide({ kind: 'group', group: g })} />
-              ))}
-              {groupRows.length > 0 && chatRows.length > 0 && <div className="fr-sec">{t('friends.chats.privateSection')}</div>}
-              {chatRows.map(c => (
-                <ChatRow key={c.username} current={activeChat?.username === c.username}
-                         avatar={<Avatar display={nameOf(c)} avatar={c.avatar_url} size={44} online={onlineSet.has(c.username)} />}
-                         name={nameOf(c)} time={listTime(c.last_at, t, fmt)} count={c.unread}
-                         last={<StickerText text={previewText(c.last_content, c.last_sender === user.username, t, fmt, lang)} />}
-                         onClick={() => openChat(c)}>
-                  {!c.is_friend && (
-                    <span className="fr-chip fr-chip--warn fr-chip--xs">
-                      <i className="fas fa-user-plus" aria-hidden="true" />{t('friends.chats.notFriends')}
-                    </span>
-                  )}
-                </ChatRow>
-              ))}
-              {friendsNoChat.length > 0 && <div className="fr-sec">{t('friends.chats.noMessagesSection')}</div>}
-              {friendsNoChat.map(f => (
-                <ChatRow key={f.username} current={activeChat?.username === f.username}
-                         avatar={<Avatar display={nameOf(f)} avatar={f.avatar_url} size={44} online={onlineSet.has(f.username)} />}
-                         name={nameOf(f)} last={<i>{t('friends.chats.sayHello')}</i>}
-                         onClick={() => openChat(f)} />
-              ))}
-              {groupRows.length + chatRows.length + friendsNoChat.length === 0 && (
+              <ListSection id="groups" label={t('friends.chats.groupsSection')} locked={searchingChats}
+                           unread={groupRows.reduce((n, g) => n + (groupUnread[g.id] || 0), 0)}>
+                {groupRows.map(g => (
+                  <ChatRow key={g.id} current={side?.group?.id === g.id}
+                           avatar={<Avatar square display={g.name} avatar={g.cover_url} size={44} />}
+                           name={g.name} time={listTime(g.last_at, t, fmt)} count={groupUnread[g.id]}
+                           last={g.last_content
+                             ? <>{g.replied_to_me && groupUnread[g.id] > 0 && <b className="fr-conv__reply">{t('friends.chats.repliedToYou')} </b>}
+                                 {g.last_sender === user.username ? t('friends.youPrefix') : t('friends.chats.from', { name: displayNameOr(g.last_sender_display, t('groups.neutralLabel')) })}
+                                 <StickerText text={g.last_content} /></>
+                             : t('groups.noMessages')}
+                           onClick={() => openSide({ kind: 'group', group: g })} />
+                ))}
+              </ListSection>
+              <ListSection id="private" label={t('friends.chats.privateSection')} locked={searchingChats}
+                           unread={chatRows.reduce((n, c) => n + c.unread, 0)}
+                           action={!searchingChats && (
+                             <button type="button" className="fr-sec__act" title={t('friends.clear.all')} aria-label={t('friends.clear.all')}
+                                     onClick={() => setConfirmClear({})}>
+                               <i className="fas fa-broom" aria-hidden="true" />{t('friends.clear.do')}
+                             </button>
+                           )}>
+                {chatRows.map(c => (
+                  <SwipeRow key={c.username} icon="fa-broom" text={t('friends.clear.do')}
+                            label={t('friends.clear.one', { name: nameOf(c) })} onAction={() => setConfirmClear(c)}>
+                    <ChatRow current={activeChat?.username === c.username}
+                             avatar={<Avatar display={nameOf(c)} avatar={c.avatar_url} size={44} online={onlineSet.has(c.username)} />}
+                             name={nameOf(c)} time={listTime(c.last_at, t, fmt)} count={c.unread}
+                             last={<StickerText text={previewText(c.last_content, c.last_sender === user.username, t, fmt, lang)} />}
+                             onClick={() => openChat(c)}>
+                      {!c.is_friend && (
+                        <span className="fr-chip fr-chip--warn fr-chip--xs">
+                          <i className="fas fa-user-plus" aria-hidden="true" />{t('friends.chats.notFriends')}
+                        </span>
+                      )}
+                    </ChatRow>
+                  </SwipeRow>
+                ))}
+              </ListSection>
+              <ListSection id="friends" label={t('friends.chats.friendsSection')} locked={searchingChats}>
+                {friendRows.map(f => (
+                  <ChatRow key={f.username} current={activeChat?.username === f.username && !talkedTo.has(f.username)}
+                           avatar={<Avatar display={nameOf(f)} avatar={f.avatar_url} size={44} online={onlineSet.has(f.username)} />}
+                           name={nameOf(f)} last={t(onlineSet.has(f.username) ? 'friends.online' : 'friends.offline')}
+                           onClick={() => openChat(f)} />
+                ))}
+              </ListSection>
+              {groupRows.length + chatRows.length + friendRows.length === 0 && (
                 <div className="fr-empty">
                   <i className="fas fa-comment-dots" aria-hidden="true" />
-                  <p>{t(chatFilter.trim() ? 'friends.chats.noMatch' : 'friends.chats.empty')}</p>
-                  {!chatFilter.trim() && <p className="fr-sub">{t('friends.chats.emptyHint')}</p>}
+                  <p>{t(searchingChats ? 'friends.chats.noMatch' : 'friends.chats.empty')}</p>
+                  {!searchingChats && <p className="fr-sub">{t('friends.chats.emptyHint')}</p>}
                 </div>
               )}
             </div>
@@ -2333,7 +2388,7 @@ export default function Friends() {
                   </div>
                 )}
                 {chatHistory.length > 0 && !chatHasMore && !chatLoadingOlder && (
-                  <div className="fr-day" style={{opacity:.5}}>{t('friends.pane.start')}</div>
+                  <div className="fr-day">{t('friends.pane.start')}</div>
                 )}
                 {(() => {
                   // A meetup update is a later message; the original card's JSON

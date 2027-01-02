@@ -1,8 +1,8 @@
 {
-  "version": "1.1.71",
-  "display": "1.1.71",
-  "git_sha": "9ef561a5",
-  "released_at": "2027-01-02T06:53:58Z",
-  "summary_zh": "猫猫归位闯关时放错了猫再重来，棋盘会换一个方向；连着重来三次以后要等几秒。",
-  "summary_en": "In Cats in Place levels, restarting after a wrong cat now turns the board, and after three retries in a row there is a short wait."
+  "version": "1.1.72",
+  "display": "1.1.72",
+  "git_sha": "08531150",
+  "released_at": "2027-01-02T14:25:17Z",
+  "summary_zh": "聊天有了圣路易斯线描图背景，私聊可以滑动清空或一键清空，好友单独一栏并能折叠。",
+  "summary_en": "Chats now have a background of St. Louis line drawings, private chats can be cleared by swiping or all at once, and friends have their own section that folds."
 }
