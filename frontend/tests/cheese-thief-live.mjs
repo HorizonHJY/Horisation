@@ -356,10 +356,12 @@ if (N > 4) {
     await stageShot(thief, '06-pick-thief-changed-390')
     // at a table of six it is never confirmed: a full choice still counts when the call to close comes
     if (N !== 6) await thief.page.locator('.ct-board__confirm').click()
-    const sent = await (await thief.page.waitForFunction(async (c) => {
-      const r = await fetch(`/api/cheese-thief/rooms/${c}`, { credentials: 'include' }).then(x => x.json())
-      return r.room.me.picked || (r.room.phase.name !== 'pick' && [])
-    }, code, { timeout: 20000 })).jsonValue()
+    // Polled from here: waitForFunction does not wait for an async function's answer.
+    let sent = null
+    for (const until = Date.now() + 20000; !sent && Date.now() < until; await sleep(150)) {
+      const now = await stateOf(thief)
+      sent = now.me.picked || (now.phase.name !== 'pick' && [])
+    }
     assert.deepEqual(sent.map(u => st.players.find(x => x.username === u).display_name).sort(), final.map(k => names[k]).sort(), 'the last choice is the one that counts')
     if (N !== 6) await sameButton('once confirmed')      // at six the step is about to end
   }
