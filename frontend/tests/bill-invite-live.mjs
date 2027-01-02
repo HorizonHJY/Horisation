@@ -64,6 +64,9 @@ ok('one tap joins the bill')
 await one.page.reload()
 await one.page.locator('[data-tab="participants"]').waitFor()
 ok('a reload comes back to the bill, whatever the role')
+// A new tab: Playwright's WebKit crashes on going from the reloaded bill to the chat in the same one.
+const billTab = one.page
+one.page = await billTab.context().newPage(); await billTab.close()
 await chat(one, host); await reads(one, 'open')
 ok('the card then opens it')
 
