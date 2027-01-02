@@ -1,8 +1,8 @@
 {
-  "version": "1.1.73",
-  "display": "1.1.73",
-  "git_sha": "7332926f",
-  "released_at": "2027-01-02T14:51:13Z",
-  "summary_zh": "猫猫归位加到 1000 关，难度有起有伏，偶尔会冒出一关特别难的；每日挑战也更难了。",
-  "summary_en": "Cats in Place now has 1,000 levels that go up and down in difficulty, with a really hard one now and then, and the daily puzzle is harder too."
+  "version": "1.1.74",
+  "display": "1.1.74",
+  "git_sha": "c049678a",
+  "released_at": "2027-01-02T16:24:20Z",
+  "summary_zh": "卖出后评价对方，聊天里会自动发一张卡片告诉对方，对方点一下就能回评。",
+  "summary_en": "When you review someone after a sale, a card in the chat now lets them know, and they can review you back from it."
 }
