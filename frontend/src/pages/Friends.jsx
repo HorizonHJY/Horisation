@@ -4,7 +4,8 @@ import { SearchBox, Toast, useToast } from '../components/ModuleShell'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar, ChatHead, RowMenu, SendButton, StickerPanel, SwipeRow, dayLabel, listTime } from '../components/ChatParts'
-import { ChatBubble, RecalledLine, ReplyBar, messageActions, useJumpToMessage } from '../components/ChatBubble'
+import { ChatBubble, PictureBar, RecalledLine, ReplyBar, messageActions, useJumpToMessage } from '../components/ChatBubble'
+import { pastedPicture } from '../lib/clipboardPicture'
 import AddFriendButton from '../components/AddFriendButton'
 import { useSocket, useSocketEvent } from '../components/SocketProvider'
 import FriendRemark from '../components/FriendRemark'
@@ -882,6 +883,7 @@ export default function Friends() {
   // to the server when the user hits send — never on mount, so closing the
   // chat without sending leaves no trace.
   const [interestDraft, setInterestDraft] = useState(null)
+  const [picture, setPicture] = useState(null)   // a pasted File, shown over the composer until it is sent
   const [contactPromptDismissed, setContactPromptDismissed] = useState(false)
   const sendingInterest = useRef(false)
   const [onlineSet, setOnlineSet]     = useState(new Set())
@@ -1479,6 +1481,7 @@ export default function Friends() {
     seenTail.current = null          // the pill count belongs to one conversation too
     setNewBelow(0)
     setChatInput('')                 // a draft belongs to one conversation
+    setPicture(null)
     setReplyTo(null)
     stickers.setOpen(false)
     clearUnread(person.username)
@@ -1770,6 +1773,7 @@ export default function Friends() {
       created_at: createdAt,
       reply_to: reply && { id: reply.id, sender: reply.sender, content: reply.content },
     }
+    if (activeChatRef.current?.username !== chat.username) return clientId   // another chat was opened while a picture uploaded
     setChatHistory(h => [...h, row])
     stickToBottom.current = true
     return clientId
@@ -1778,7 +1782,7 @@ export default function Friends() {
   const sendMessage = async () => {
     if (!activeChat) return
     const text = stickers.stored.trim()
-    if (!text && !interestDraft) return
+    if (!text && !interestDraft && !picture) return
     if (stickers.over) { flash(t('stickers.full'), 'warning'); return }
 
     // If the user has an interest draft attached, post that first so the
@@ -1809,6 +1813,12 @@ export default function Friends() {
       setReplyTo(null)
     }
     setChatInput('')
+
+    if (picture) {
+      setPicture(null)
+      // Not sent: it goes back over the composer, unless something else is there by now.
+      if (!await sendImage(picture) && activeChatRef.current?.username === activeChat.username) setPicture(p => p || picture)
+    }
   }
 
   const retryMessage = (row) => {
@@ -1825,14 +1835,22 @@ export default function Friends() {
   const [uploadingImage, setUploadingImage] = useState(false)
   const chatFileRef = useRef(null)
 
+  const imageFits = (file) => {
+    const problem = !/^image\/(jpeg|png|gif|webp)$/.test(file.type) ? 'imagesOnly' : file.size > 5 * 1024 * 1024 ? 'imageTooLarge' : null
+    if (problem) flash(t(`friends.toast.${problem}`), 'danger')
+    return !problem
+  }
+
+  const onPaste = (e) => {
+    const file = pastedPicture(e.clipboardData)
+    if (!file) { stickers.fieldProps.onPaste(e); return }
+    e.preventDefault()
+    if (imageFits(file)) setPicture(file)
+  }
+
+  /** Whether the picture went out. */
   const sendImage = async (file) => {
-    if (!file || !activeChat) return
-    if (!/^image\//.test(file.type)) {
-      flash(t('friends.toast.imagesOnly'), 'danger'); return
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      flash(t('friends.toast.imageTooLarge'), 'danger'); return
-    }
+    if (!file || !activeChat || !imageFits(file)) return false
     setUploadingImage(true)
     const answering = replyTo
     try {
@@ -1840,15 +1858,17 @@ export default function Friends() {
       form.append('image', file)
       const r = await fetch('/api/friends/chat/upload', { method: 'POST', body: form, credentials: 'include' })
       const d = await r.json()
-      if (!d.ok) { flash(d.error || t('friends.toast.uploadFailed'), 'danger'); return }
+      if (!d.ok) { flash(d.error || t('friends.toast.uploadFailed'), 'danger'); return false }
       // Treat an image like a text message: optimistic bubble + watchdog.
       const content  = `[img]${d.url}`
       const reply = replyToRef.current === answering ? answering : null   // cancelled or sent with other words meanwhile
       const clientId = insertPending(activeChat, content, reply)
       emitChat(activeChat, content, clientId, reply?.id)
       if (reply) setReplyTo(null)
+      return true
     } catch (e) {
       flash(t('friends.toast.uploadFailed'), 'danger')
+      return false
     } finally {
       setUploadingImage(false)
       if (chatFileRef.current) chatFileRef.current.value = ''
@@ -2469,6 +2489,7 @@ export default function Friends() {
                            onReact={emoji => changeMessage(api.put(`/api/friends/messages/${m.id}/reaction`, { emoji }))}
                            actions={(!state || state === 'sent') && messageActions(t, {
                              text: sysMsg || parseImageMessage(m.content) ? null : m.content,
+                             image: parseImageMessage(m.content),
                              notify: flash,
                              onReply: () => { setReplyTo(m); inputRef.current?.focus({ preventScroll: true }) },
                              onRecall: isMe && !sysMsg && (() => changeMessage(api.delete(`/api/friends/messages/${m.id}`))),
@@ -2557,6 +2578,7 @@ export default function Friends() {
                 </div>
               )}
               {replyTo && <ReplyBar {...quoteOf(replyTo)} onCancel={() => setReplyTo(null)} />}
+              {picture && <PictureBar file={picture} onCancel={() => setPicture(null)} />}
               <div className="fr-compose">
                 <input
                   ref={chatFileRef}
@@ -2582,7 +2604,7 @@ export default function Friends() {
                 <StickerToggle open={stickers.open} controls="fr-stickers"
                                onToggle={() => { setChatMenuOpen(false); stickers.toggle() }} />
                 <input
-                  ref={inputRef} {...stickers.fieldProps}
+                  ref={inputRef} {...stickers.fieldProps} onPaste={onPaste}
                   className="fr-compose__in stk-field"
                   placeholder={t('friends.pane.placeholder')}
                   aria-label={t('friends.pane.messageTo', { name: nameOf(activeChat) })}
@@ -2595,7 +2617,7 @@ export default function Friends() {
                   enterKeyHint="send"
                 />
                 {stickers.note}
-                <SendButton onClick={sendMessage} disabled={!chatInput.trim() && !interestDraft} />
+                <SendButton onClick={sendMessage} disabled={!chatInput.trim() && !interestDraft && !picture} />
               </div>
               {/* The panel sits below the composer, where the keyboard would be
                   (the WeChat layout Horizon chose 2026-12-12): opening it lifts

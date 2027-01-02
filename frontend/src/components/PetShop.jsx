@@ -3,7 +3,7 @@ import { api } from '../api'
 import { useI18n } from '../i18n'
 import { LOOKS, lookOf } from '../lib/cat3d'
 import { CLIPS, ONCE, STAND, mix } from '../lib/catClips'
-import { DOOR, SHOPS } from '../lib/petShop'
+import { SHOPS } from '../lib/petShop'
 import KittenWorker from '../lib/kittenWorker?worker'
 import { catCanvasStyle, paintCat, putCat } from './CatCanvas'
 
@@ -23,6 +23,9 @@ const HOME = {                 // what it does when nobody asks: `rest` on a loo
   golden: { yaw: 0.45, rest: 'idle', tricks: ['groom', 'meow'], tail: 0.75 },
   black: { yaw: -0.1, tricks: ['play', 'groom'] },
   siamese: { yaw: 0.5, tricks: ['groom', 'meow'] },
+  mainecoon: { yaw: -0.3, tricks: ['groom', 'meow'] },
+  tabby: { yaw: 0.35, tricks: ['play', 'groom'] },
+  ragdoll: { yaw: 0.2, tricks: ['meow', 'play'] },
 }
 const ASKED = {                // what the picked one does instead
   pick: s => CLIPS.meow(s),
@@ -33,11 +36,11 @@ const KITTENS = Object.keys(LOOKS).map(slug => ({ slug, look: lookOf(slug, 'kitt
 
 const NEXT = { pick: ['open', 800], open: ['name', 900] }
 const FADE_S = 0.28
-const DRAW_MS = 12             // one drawing may take this long; a slower phone gets fewer pixels, down to 40 a cat unit
+const DRAW_MS = 9              // one drawing may take this long; a slower phone gets fewer pixels, down to 40 a cat unit
 const isStill = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 /**
- * All six live at once, each on its own clock. Two workers draw them, the picked one first and then the one
+ * All nine live at once, each on its own clock. Two workers draw them, the picked one first and then the one
  * that has waited longest, so the page itself stays free: a slow phone gets fewer, coarser pictures, never a stall.
  * `ask(slug)` → what that kitten was asked to do (a key of ASKED), `full(slug)` → pixels per cat unit.
  */
@@ -79,9 +82,13 @@ function useKittens(canvases, ask, full, shown) {
         cost += (ms - cost) * (cost ? 0.05 : 1)
         const can = Math.sqrt(DRAW_MS / cost)
         if (Math.abs(can - fine) > 6) fine = Math.max(40, 8 * Math.round(can / 8))
+        send()
       }
     })
-    const tick = (ts) => {
+    // Called on every frame and whenever a worker comes back, so neither waits for the next frame with nothing to do.
+    const send = () => {
+      if (document.hidden) return
+      const ts = performance.now()
       all.sort((a, b) => !!b.asked - !!a.asked || a.at - b.at)
       for (const c of all) {
         if (!free.length) break
@@ -90,8 +97,8 @@ function useKittens(canvases, ask, full, shown) {
         const pose = poseOf(c, ts)
         free.pop().postMessage({ slug: c.slug, pose, px: Math.min(fine * (c.asked ? 2 : 1), live.current.full(c.slug)) })
       }
-      id = requestAnimationFrame(tick)
     }
+    const tick = () => { send(); id = requestAnimationFrame(tick) }
     let id = requestAnimationFrame(tick)
     return () => { cancelAnimationFrame(id); workers.forEach(w => w.terminate()) }
   }, [shown])
@@ -180,7 +187,8 @@ export default function PetShop({ maxName, onAdopted }) {
   if (near) {
     const [x, y] = cells[KITTENS.findIndex(k => k.slug === breed)]
     const toX = shop.w * (phone ? 0.6 : 0.33), toY = shop.h * (phone ? (step === 'name' ? 0.25 : 0.44) : 0.46)
-    move = `translate(${(toX - (x + cell.w / 2) * zoom) * fit}px, ${Math.min(0, toY - (y + cell.h / 2) * zoom) * fit}px)`
+    const end = phone ? -Infinity : shop.h * (1 - zoom)          // the picture's foot stays on the frame; on a phone the card hides it
+    move = `translate(${(toX - (x + cell.w / 2) * zoom) * fit}px, ${Math.max(end, Math.min(0, toY - (y + cell.h / 2) * zoom)) * fit}px)`
   }
 
   // Night, or every cabinet but the picked one, is one layer multiplied over the picture; white lets it through.
@@ -212,7 +220,7 @@ export default function PetShop({ maxName, onAdopted }) {
                 <span className="pet-shop__cat" style={{ height: cell.h * 0.915, '--u': `${unit}px` }}>
                   <canvas ref={el => { catRefs.current[slug] = el }} style={catCanvasStyle(unit)} />
                 </span>
-                <img className="pet-shop__door" src={DOOR} alt="" />
+                <img className="pet-shop__door" src={shop.door} alt="" />
                 {mine && step === 'pick' && <span className="pet-shop__meow">{t('pet.shop.meow')}</span>}
               </button>
             )

@@ -496,7 +496,9 @@ and desktop 1440 light/dark, zh and en: a tap or a scroll does not open the menu
 long press does without marking text or following the quote under the finger; the
 menu stays inside the message column and every row can be hit, also at the height
 left by the keyboard; the fold survives a reload; a reply carries its quote both
-ways; a recall also empties the quotes of that message; touch targets are 44px;
+ways; a recall also empties the quotes of that message; a picture is copied out of a
+message as PNG, and a pasted one waits over the composer until it is sent (Chromium uses
+the real clipboard and Ctrl+V, WebKit paste events); touch targets are 44px;
 no sideways scroll; no console error. In WebKit the finger is dispatched events,
 because Playwright drives only taps there.
 

@@ -88,7 +88,8 @@ const api = (p, method, url, body) => p.page.evaluate(async ([m, u, b]) => {
 const shot = (p, name, fullPage = false) => p.page.screenshot({ path: path.join(out, `${name}.png`), fullPage })
 const stageShot = async (p, name) => {
   await p.page.locator('.pt-stage').scrollIntoViewIfNeeded()
-  await p.page.evaluate(() => window.scrollTo(0, document.querySelector('.pt-stage').getBoundingClientRect().top + window.scrollY - 8))
+  // Bootstrap makes the page scroll smoothly: without 'instant' the picture can catch it halfway.
+  await p.page.evaluate(() => window.scrollTo({ top: document.querySelector('.pt-stage').getBoundingClientRect().top + window.scrollY - 8, behavior: 'instant' }))
   await sleep(120)
   // At rest, not halfway through the evening's 2 s fade: two phones are photographed one after the other.
   await p.page.evaluate(() => document.getAnimations().forEach(a => { if (a instanceof CSSTransition) a.finish() }))

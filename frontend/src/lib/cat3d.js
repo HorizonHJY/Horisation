@@ -36,15 +36,17 @@ function build(p, S) {
   const paw = (x, y, z) => { const a = low(x, y, z), k = step(0.45, 1.1, y); return a.map((v, i) => lerp(v, chest[i] + [x - p.cx, y - p.cy, z - p.cz][i], k)) }
   const put = (c, m, r, k, g = 0, solid = true) => out.push({ c, m, r, k, g, solid })
   // A tube along a quadratic curve; canon(t) is where that slice sits on the standing cat.
-  const tube = (a, b, c, n, rad, canon, side = [1, 0, 0], solid = true) => {
+  const tube = (a, b, c, n, rad, canon, side = [1, 0, 0], g = 0, solid = true) => {
     for (let i = 0; i <= n; i++) {
       const t = i / n, s = 1 - t
       const q = [0, 1, 2].map(j => s * s * a[j] + 2 * s * t * b[j] + t * t * c[j])
       const T = norm([0, 1, 2].map(j => 2 * s * (b[j] - a[j]) + 2 * t * (c[j] - b[j])))
       const U = norm(cross(T, side))
-      put(q, [norm(cross(U, T)), U, T], rad(t), canon(t), 0, solid)
+      put(q, [norm(cross(U, T)), U, T], rad(t), canon(t), g, solid)
     }
   }
+  // A lock of long fur: a flat tube (thin along `side`) that ends in a point, painted as the coat it grows from.
+  const lock = (a, b, c, r, canon, side, g) => tube(a, b, c, 10, t => { const q = r * (1 - 0.85 * t); return [0.17 - 0.12 * t, q, q + 0.03] }, canon, side, g, false)
   const hip = low(p.hx, p.hy, p.hz), chest = low(p.cx, p.cy, p.cz)
   const mid = low(p.bend, (p.hy + p.cy) / 2 + p.arch, (p.hz + p.cz) / 2)
   tube(hip, mid, chest, 8, t => {
@@ -68,9 +70,9 @@ function build(p, S) {
   // Tail: a chain that keeps turning by tc (up) and tw (sideways) from its base direction.
   let q = add(hip, [0, 0.3, -0.42], S.r), up = p.tp, sw = p.ts
   for (let i = 0; i <= 17; i++) {
-    const t = i / 17, r = 0.225 * S.r - S.taper * t
+    const t = i / 17, r = 0.225 * S.r - S.taper * t + S.fluff * 0.2 * Math.sin(Math.PI * Math.pow(t, 0.75))
     const d = [Math.sin(sw) * Math.cos(up), Math.sin(up), -Math.cos(sw) * Math.cos(up)], X = [Math.cos(sw), 0, Math.sin(sw)]
-    put(q, [X, cross(d, X), d], [r, r, r * (i === 17 ? 1 : 1.7)], [0, 9, t], 0, false)
+    put(q, [X, cross(d, X), d], [r, r, r * (i === 17 ? 1 : 1.7)], [0, 9, t, 0, S.rings / (2.125 * S.tail)], 0, false)
     q = add(q, d, 0.125 * S.tail)
     up += p.tc / 17; sw += p.tw / 17
   }
@@ -79,13 +81,22 @@ function build(p, S) {
   const hp = (c, r, m = ID, k = c) => put(add(hc, mul(H, c)), m.map(v => mul(H, v)), r, k, 1)
   hp([0, 0.04, 0], [1.02, 0.84, 0.84]); hp([0.32, -0.17, 0.1], [0.76, 0.68, 0.76]); hp([-0.32, -0.17, 0.1], [0.76, 0.68, 0.76])
   hp([0, -0.36, 0.5], [0.4, 0.27, 0.42])
+  if (S.fluff) {                                       // long coat: a deep chest with three points, three on each cheek
+    const k = S.fluff, at = (o, x, y, z) => add(o, [x * S.x, y * S.neck, z * S.neck])
+    put(at(chest, 0, 0.12, 0.2), ID, [0.66 * S.r, 0.6 * S.r, 0.5 * S.r], [0, 1.1, 0.8])
+    for (const x of [0, 1, -1]) lock(at(chest, x * 0.28, 0, 0.36), at(chest, x * 0.36, -0.3, 0.68), at(chest, x * 0.38, -0.56 + Math.abs(x) * 0.16, 0.6), 0.3 * k, t => [x * 0.3, 1 - t * 0.5, 1], [0, 0, 1], 0)
+    for (const s of [1, -1]) for (const [x, y, X, Y] of [[0.74, -0.06, 1.22, -0.3], [0.66, -0.26, 1.14, -0.56], [0.5, -0.4, 0.92, -0.8]]) {
+      const a = [s * x, y, 0], c = [s * lerp(x, X, k), lerp(y, Y, k), -0.06]
+      lock(...[a, [s * lerp(x, X, 0.55), lerp(y, Y, 0.35), 0], c].map(v => add(hc, mul(H, v))), 0.28, t => [lerp(a[0], c[0], t), lerp(y, c[1], t), -0.3], H[2], 1)
+    }
+  }
   for (const s of [1, -1]) {
     const spread = 0.42 + p.eo + (s > 0 ? p.el : p.er)
-    const E = rot(s * 0.5, -0.12 - p.eb, -s * spread)
-    for (let i = 0; i <= 14; i++) {
+    const E = rot(s * 0.5, -0.12 - p.eb, -s * spread), tip = S.tuft ? 18 : 14
+    for (let i = 0; i <= tip; i++) {
       const t = i / 14, w = lerp(0.42, 0.13, Math.pow(t, 1.15))
       const o = add([s * 0.54, 0.38, -0.02], mul(E, [-s * 0.06 * t, t * 0.68, 0]))
-      put(add(hc, mul(H, o)), E.map(v => mul(H, v)), [w, 0.17, lerp(0.24, 0.1, t)], [s * 20 - s * 0.06 * t, t * 0.68, 0], 1, false)
+      put(add(hc, mul(H, o)), E.map(v => mul(H, v)), [w, t > 1 ? 0.09 : 0.17, lerp(0.24, 0.1, Math.min(t, 1))], [s * 20 - s * 0.06 * t, t * 0.68, 0], 1, false)
     }
   }
   // A ball of yarn, group 2, painted by its own winding.
@@ -257,7 +268,7 @@ export function render(p, L, px) {
     const xx = a0[0] * a0[0] + a1[0] * a1[0] + a2[0] * a2[0] - bx * bx * vv, yy = a0[1] * a0[1] + a1[1] * a1[1] + a2[1] * a2[1] - by * by * vv
     const xy = a0[0] * a0[1] + a1[0] * a1[1] + a2[0] * a2[1] - bx * by * vv
     // canonical y and z along this slice: a leg hangs down, the tail only has its length
-    const [y1, y2, z1, z2] = e.k[3] ? [0, -e.r[2], e.r[1], 0] : [e.r[1], 0, 0, e.k[1] === 9 ? 0 : e.r[2]]
+    const [y1, y2, z1, z2] = e.k[3] ? [0, -e.r[2], e.r[1], 0] : [e.r[1], 0, 0, e.k[1] === 9 ? e.k[4] * e.r[2] : e.r[2]]
     for (let j = e.b[1]; j <= e.b[3]; j++) {
       const dy = (oy - j - 0.5) / px - e.v[1]
       let i0 = e.b[0], i1 = e.b[2]
@@ -372,6 +383,23 @@ const blob = (x, y, z, cx, cy, cz, sx, sy, sz, r) => r - Math.hypot((x - cx) * s
 const waveHead = (x) => 0.028 * Math.sin(x * 17) + 0.016 * Math.sin(x * 31 + 1)
 const waveBody = (y, z) => 0.022 * Math.sin(y * 9 + z * 5) + 0.012 * Math.sin(z * 19 - y * 8)
 
+/** Tabby markings. Forehead: the M, running back over the crown. Cheek: lines from the eye and along the jaw.
+ *  Mackerel: a spine line, ribs that taper down the flank, rings on the legs. `w` softens the edges. */
+const bar = (d, half, w = 0.025) => step(half + w, half - w, Math.abs(d))
+const forehead = (x, y, z) => {
+  const ax = Math.abs(x), back = z < 0.4 ? 1 : step(0.5, 0.56, y)
+  return step(0.26, 0.34, y) * Math.max(bar(ax - Math.min(0.2, Math.max(0, 1.05 * (y - 0.3))), 0.048), bar(ax - 0.37 - 0.1 * (y - 0.3), 0.05), back * bar(ax, 0.038))
+}
+const cheek = (x, y, z) => {
+  const t = Math.abs(x) - 0.72
+  return step(0, 0.1, t) * Math.max(bar(y + 0.06 + 0.25 * t, 0.045), bar(y + 0.34 + 0.1 * t, 0.045)) * step(0.6, 0.3, z)
+}
+const mackerel = (x, y, z, w) => {
+  const ax = Math.abs(x), leg = step(0.44, 0.4, y) * step(0.34, 0.24, Math.min(Math.abs(z - 0.62), Math.abs(z + 0.72)))
+  const rib = Math.sin(z * 15 + 1.4 * Math.sin(y * 3.2 + 0.6)) - 0.15 - 1.1 * step(1.25, 0.62, y), ring = Math.sin(y * 52 - 10.9) - 0.1
+  return Math.max(Math.max(step(1.5, 1.6, y), step(-1.05, -1.15, z) * step(1.15, 1.25, y)) * step(0.17, 0.1, ax), step(-w * 6, 0.1 + w * 6, rib) * (1 - leg) * step(0.8, 0.66, z), leg * step(-0.1, 0.25, ring) * step(0.17, 0.2, y))
+}
+
 /** What the cats share: paper white, warm black, brown line, amber eyes. A look overrides what differs.
  *  Each fur is [lit, shaded]; `full` is the light at which the white fur is fully lit. */
 const BASE = {
@@ -382,7 +410,7 @@ const BASE = {
   iris: [[122, 62, 18], [214, 134, 32], [250, 196, 88]], pupil: [26, 18, 20],
   eye: { x: 0.46, y: -0.1, rx: 0.265, ry: 0.3 }, nose: -0.36,
   head: none, ear: none, body: none, tail: none,
-  shape: { size: 1, x: 1, y: 1, z: 1, r: 1, neck: 1, tail: 1, taper: 0.03 },
+  shape: { size: 1, x: 1, y: 1, z: 1, r: 1, neck: 1, tail: 1, taper: 0.03, fluff: 0, tuft: 0, rings: 0 },
 }
 
 /** A kitten of any breed: the same coat and clips on a small round trunk with short legs and a
@@ -485,8 +513,64 @@ export const LOOKS = {
       body: (x, y, z) => 0.55 * step(1.15, 1.65, y - 0.15 * z),
     },
   },
+  // A big red-brown cat with a long coat: ruff, tufted ears, plumed tail. Soft broken stripes, cream bib, muzzle and feet.
+  mainecoon: {
+    ...BASE,
+    shape: { ...BASE.shape, size: 1.05, r: 1.05, fluff: 1, tuft: 1, rings: 1 },
+    full: 1.05, white: [[196, 142, 96], [108, 66, 46]], black: [[74, 50, 42], [34, 22, 22]],
+    shade: [236, 200, 160], shade2: [70, 40, 30], line: [74, 44, 34], lineDark: [38, 24, 24], whisker: [250, 244, 234],
+    pink: [214, 150, 132], noseC: [196, 108, 96], iris: [[92, 74, 12], [196, 164, 40], [246, 226, 120]],
+    head: (x, y, z) => Math.max(0.9 * forehead(x, y, z), 0.8 * cheek(x, y, z) * step(-0.05, 0.3, z), 0.4 * step(0.2, 0.8, y - 0.4 * z)),
+    ear: (s, y) => step(0.3, 0.7, y),
+    body: (x, y, z) => Math.max(0.75 * mackerel(x, y, z, 0.05), 0.7 * step(1.25, 1.75, y)),
+    tail: (t) => 0.35 + 0.6 * step(-0.2, 0.7, Math.sin(t * 30)) * (1 - step(0.7, 0.85, t)) + 0.65 * step(0.7, 0.85, t),
+    warm: {
+      ink: [[255, 246, 230], [214, 184, 164]],
+      head: (x, y, z) => step(0.72, 0.42, Math.hypot(x * 0.8, (y + 0.56) * 1.05, (z - 0.8) * 0.6)),
+      ear: none, tail: none,
+      body: (x, y, z) => Math.max(step(0.4, 0.3, y), step(0.62, 0.78, z + 0.03 * Math.sin(x * 26))),
+    },
+  },
+  // Li Hua: short olive-brown coat ruled with near-black stripes, an M on the forehead, rings on legs and tail; green eyes.
+  tabby: {
+    ...BASE,
+    shape: { ...BASE.shape, r: 1.04, rings: 1 },
+    full: 1.05, white: [[202, 174, 134], [112, 86, 66]], black: [[66, 54, 48], [30, 24, 24]],
+    shade: [228, 212, 180], shade2: [66, 50, 38], line: [66, 50, 42], lineDark: [34, 26, 26], whisker: [248, 242, 230],
+    pink: [214, 150, 136], noseC: [190, 104, 92], iris: [[64, 86, 18], [150, 178, 46], [222, 236, 128]],
+    head: (x, y, z) => Math.max(forehead(x, y, z), cheek(x, y, z)),
+    ear: (s, y) => 0.8 * step(0.25, 0.6, y),
+    body: (x, y, z) => mackerel(x, y, z, 0.02),
+    tail: (t) => Math.max(step(-0.1, 0.25, Math.sin(t * 36)), step(0.84, 0.9, t)),
+    warm: {
+      ink: [[250, 238, 214], [206, 180, 150]],
+      head: (x, y, z) => step(0.66, 0.4, Math.hypot(x * 0.85, (y + 0.56) * 1.1, (z - 0.8) * 0.6)),
+      ear: none, tail: none,
+      body: (x, y, z) => 0.8 * Math.max(step(0.75, 0.4, y) * step(0.3, 0.1, Math.abs(x)), step(0.62, 0.9, z)),
+    },
+  },
+  // Ragdoll: milk white and long-haired, soft grey-brown ears, mask and tail, a white blaze between blue eyes, white feet.
+  ragdoll: {
+    ...BASE,
+    shape: { ...BASE.shape, size: 1.02, fluff: 0.9 },
+    full: 0.92, white: [[255, 250, 243], [212, 196, 192]], black: [[142, 114, 106], [76, 56, 56]],
+    line: [116, 88, 88], lineDark: [70, 54, 58], whisker: [250, 246, 242], pink: [226, 170, 168], noseC: [232, 150, 152],
+    iris: [[36, 92, 176], [92, 170, 240], [204, 238, 255]],
+    head: (x, y, z) => 0.92 * step(0.1, 0.34, Math.abs(x) - 0.3 * (0.3 - y)) * step(-0.52, -0.3, y) * step(-0.3, 0.15, z),
+    ear: (s, y) => step(-0.05, 0.25, y),
+    body: none,
+    tail: (t) => step(0, 0.3, t),
+    warm: {
+      ink: [[236, 218, 198], [184, 158, 148]],
+      head: none, ear: none, tail: none,
+      body: (x, y, z) => 0.8 * step(1.05, 1.65, y - 0.2 * z),
+    },
+  },
 }
 
 /** The look of a breed at one stage of its life, for `render`. A cat whose breed was taken off the list is
  *  shown as the mascot until its owner picks another. */
-export const lookOf = (breed, stage) => ({ ...(LOOKS[breed] || LOOKS.tuxedo), ...(stage === 'kitten' && KITTEN) })
+export function lookOf(breed, stage) {
+  const look = LOOKS[breed] || LOOKS.tuxedo
+  return stage === 'kitten' ? { ...look, ...KITTEN, shape: { ...look.shape, ...KITTEN.shape } } : look
+}

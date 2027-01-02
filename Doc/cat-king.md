@@ -60,7 +60,7 @@
 |---|---|
 | `frontend/src/pages/CatKing.jsx` / `.css` | 牌桌、四行牌、手牌、出牌条、计分、王座 |
 | `frontend/src/lib/catKing.js` | 放牌动画走到第几张、桌上此刻是什么样、名次 |
-| `frontend/src/lib/catFace.js` | 座位号对应的猫：宠物页的六只猫加网站自己的猫，共用画猫的代码 |
+| `frontend/src/lib/catFace.js` | 座位号对应的猫：宠物页最早的六只猫加网站自己的猫，共用画猫的代码 |
 | `frontend/src/components/party/PartyRoom.jsx` / `.css`、`lib/usePartyRoom.js`、`lib/partyRoom.js` | 和奶酪大盗共用：入口、等人页、座位、邀请好友、房主设置、倒计时条、再来一局、取状态和校时 |
 
 - 手机 390 宽、Safari 地址栏露着（可用高度 664）时，四行牌、10 张手牌和出牌按钮在一屏里；牌最小 44 像素。

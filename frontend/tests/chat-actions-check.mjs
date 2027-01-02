@@ -1,5 +1,5 @@
-// Chats: the list's three sections, clearing a private chat, quotes, reactions,
-// recall and the long press, on an iPhone-sized touch page and on a desktop, light and dark. The iOS app is
+// Chats: the list's three sections, clearing a private chat, quotes, reactions, recall,
+// pasting and copying a picture, and the long press, on an iPhone-sized touch page and on a desktop, light and dark. The iOS app is
 // the same site in a WebView, so this runs in Chromium and in WebKit (CI:
 // .github/workflows/chat-check.yml); it is the gate for "a web change must not
 // break the chat in the app". A real iPhone is still a separate check.
@@ -21,6 +21,7 @@ const browser = await launchBrowser(pw[BROWSER] || pw.default[BROWSER])
 let passed = 0
 const failures = []
 const LONG = 121      // the long message from Mia
+const PICTURE = await fs.readFile(new URL('../public/places/trail.webp', import.meta.url))
 const MINE = 122      // my short answer, quoted by the message pushed below
 
 for (const { name, width, height, touch, theme, lang } of [
@@ -34,6 +35,17 @@ for (const { name, width, height, touch, theme, lang } of [
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1,
     serviceWorkers: 'block' })   // in WebKit, requests after the site's worker takes over skip the mock below
   const mock = await mockChat(context)
+  // The picture host is another site, as in production: it allows CORS only for a request that says where it comes from.
+  await context.route('https://pics.test/**', route => {
+    const origin = route.request().headers().origin
+    return route.fulfill({ contentType: 'image/webp', body: PICTURE, headers: origin ? { 'Access-Control-Allow-Origin': origin } : {} })
+  })
+  let uploads = 0, uploadWorks = false
+  await context.route('**/api/friends/chat/upload', route => {
+    uploads++
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify(uploadWorks ? { ok: true, url: 'https://pics.test/chat/new.webp' } : { ok: false }) })
+  })
+  if (BROWSER === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const page = await context.newPage()
   page.setDefaultTimeout(8000)
   const errors = []
@@ -277,6 +289,72 @@ for (const { name, width, height, touch, theme, lang } of [
     await page.waitForFunction(() => document.querySelectorAll('.fr-recalled').length === 3)
     await sleep(100)
     await shot('6-recalled')
+
+    // ── Pictures: copied out of a message, pasted into the box, looked at, sent ──
+    await push('chat_message', { ...msg, id: 901, content: '[img]https://pics.test/chat/901.webp', reply_to: null })
+    await page.waitForFunction(() => document.querySelector('#fr-msg-901 img')?.naturalWidth > 0)
+    await sleep(150)
+    // WebKit's driver has no clipboard to read back, so there the written item is kept.
+    if (BROWSER === 'webkit') await page.evaluate(() => { navigator.clipboard.write = async items => { window.__copied = items; await items[0].getType('image/png') } })
+    await openMenu(901)
+    check(await page.locator('.fr-act .fr-menu__item').nth(1).textContent() === (lang === 'zh' ? '复制图片' : 'Copy image'), 'a picture has no copy row')
+    await shot('6b-picture-menu')
+    await pick(1)
+    await page.waitForSelector('.app-toast')
+    check(await page.locator('.app-toast.alert-danger').count() === 0, `copying the picture failed: ${await page.locator('.app-toast').textContent()}`)
+    const copied = await page.evaluate(async () => {
+      const [item] = window.__copied || await navigator.clipboard.read()
+      const blob = await item.getType('image/png')
+      const a = await createImageBitmap(blob), b = document.querySelector('#fr-msg-901 img')
+      return { type: blob.type, same: a.width === b.naturalWidth && a.height === b.naturalHeight }
+    })
+    check(copied.type === 'image/png' && copied.same, `the clipboard holds something else: ${JSON.stringify(copied)}`)
+
+    const box = page.locator('.fr-compose__in')
+    const bar = page.locator('.fr-draft--picture')
+    /** A paste event with one file and, beside it, words. */
+    const paste = (text = '') => box.evaluate(async (el, text) => {
+      const blob = await new Promise(done => Object.assign(document.createElement('canvas'), { width: 320, height: 200 }).toBlob(done))
+      const data = new DataTransfer()
+      data.items.add(new File([blob], 'image.png', { type: 'image/png' }))
+      if (text) data.setData('text/plain', text)
+      return el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    }, text)
+    await box.focus()
+    check(await paste('A1\tB1') && await bar.count() === 0, 'words copied with a picture of them are pasted as the picture')
+    if (BROWSER === 'chromium') await page.keyboard.press('ControlOrMeta+V')    // the picture that the menu just copied
+    else await paste()
+    await bar.locator('img').waitFor()
+    await page.waitForFunction(() => document.querySelector('.fr-draft--picture img').naturalWidth > 0)
+    check(uploads === 0, 'pasting sends the picture at once')
+    await fits('picture')
+    await sleep(150)
+    await shot('6c-picture-pasted')
+    await page.keyboard.press('Escape')
+    check(await bar.count() === 0 && await page.locator('.fr-compose').count() === 1, 'Escape does not just take the picture off')
+
+    await paste()
+    await bar.waitFor()
+    await page.keyboard.type('look')
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => document.querySelector('.app-toast.alert-danger'))
+    check(await bar.waitFor({ timeout: 2000 }).then(() => uploads === 1, () => false), 'a picture that could not be uploaded is lost')
+    uploadWorks = true
+    await press(page.locator('.fr-compose button').last())
+    await page.waitForFunction(() => document.querySelector('.fr-msg.is-me img[src="https://pics.test/chat/new.webp"]'))
+    const lines = await page.evaluate(() => window.__hzFakeSocket.emitted.filter(e => e.event === 'chat_send').slice(-2).map(e => e.args[0].content))
+    check(lines.join() === 'look,[img]https://pics.test/chat/new.webp' && await bar.count() === 0, `words and picture were sent as ${lines}`)
+    await sleep(150)
+    await shot('6d-picture-sent')
+    if (!touch) {
+      await paste()
+      await bar.waitFor()
+      await page.locator('.fr-conv', { hasText: '攀岩搭子' }).first().click()
+      check(await page.waitForFunction(() => !document.querySelector('.fr-draft--picture'), null, { timeout: 2000 }).then(() => true, () => false), 'a pasted picture follows into another chat')
+      await page.locator('.fr-conv', { hasText: 'Mia' }).first().click()
+      await sleep(200)
+      check(await bar.count() === 0, 'a pasted picture is back after another chat')
+    }
 
     // With the keyboard up the column is short; the menu still has to fit in it.
     if (touch) {

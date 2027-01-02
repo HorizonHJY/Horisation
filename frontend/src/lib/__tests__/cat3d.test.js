@@ -13,8 +13,17 @@ test('the breeds a member can pick are the ones the server takes, each with a na
   for (const dict of [zh, en]) assert.deepEqual(Object.keys(dict.pet.breed), Object.keys(LOOKS))
 })
 
+test('both pet shops have a cabinet for every breed, inside the picture', async () => {
+  const code = readFileSync(new URL('../petShop.js', import.meta.url), 'utf8').replace(/^import (\w+) from .*$/gm, 'const $1 = 0')
+  const { SHOPS } = await import(`data:text/javascript,${encodeURIComponent(code)}`)
+  for (const { w, h, cell, cells, plate } of Object.values(SHOPS)) {
+    assert.equal(cells.length, Object.keys(LOOKS).length)
+    for (const [x, y] of cells) assert.ok(x >= 0 && y >= 0 && x + cell.w <= w && y + cell.h + plate.gap + plate.h <= h)
+  }
+})
+
 test('a cat of a breed taken off the list still has a look, at every age', () => {
-  for (const stage of ['kitten', 'adult']) assert.deepEqual(lookOf('ragdoll', stage), lookOf('tuxedo', stage))
+  for (const stage of ['kitten', 'adult']) assert.deepEqual(lookOf('silver', stage), lookOf('tuxedo', stage))
 })
 
 for (const breed of Object.keys(LOOKS)) for (const stage of ['kitten', 'adult']) test(`${breed}, ${stage}: every clip draws a whole cat, both ways, that never touches the canvas edge`, () => {

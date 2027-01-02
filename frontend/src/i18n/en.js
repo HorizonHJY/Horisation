@@ -706,6 +706,9 @@ const en = {
       "copy": "Copy",
       "copied": "Copied",
       "copyFailed": "Could not copy. Try again.",
+      "copyImage": "Copy image",
+      "picture": "Picture to send",
+      "removePicture": "Remove picture",
       "recall": "Recall",
       "youRecalled": "You recalled a message",
       "theyRecalled": "They recalled a message",
@@ -3377,7 +3380,10 @@ const en = {
       "calico": "Calico",
       "golden": "Golden",
       "black": "Black",
-      "siamese": "Siamese"
+      "siamese": "Siamese",
+      "mainecoon": "Maine Coon",
+      "tabby": "Li Hua",
+      "ragdoll": "Ragdoll"
     },
     "meter": {
       "hunger": "Full",
