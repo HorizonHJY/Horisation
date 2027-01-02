@@ -1,6 +1,6 @@
 // The cat puzzle in a real browser (mocked API), at 390 and 1440, light and
 // dark: taps, double taps, a finger drawn over cells and back, the cues, hearts, a cleared level,
-// the wait after twenty, the daily clock, the leaderboards, and a page that neither
+// retries that turn the board and wait, the wait after twenty, the daily clock, the leaderboards, and a page that neither
 // scrolls nor zooms under the finger.
 //
 //   PLAYWRIGHT_MODULE=… [ENGINE=webkit] [SHOT_DIR=…] node tests/cat-puzzle-check.mjs
@@ -206,6 +206,34 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
     check(await state() === 'playing' && await page.locator('.cp-stage .cp-cross').count() === 0, 'restart leaves marks')
   }, { theme })
 
+  await scenario('trying out answers', width, async ({ page, check, cat, solve, shot, state, posts, board }) => {
+    const restart = page.locator('.cp-foot .btn').first(), says = async () => (await restart.innerText()).trim()
+    const regions = () => page.evaluate(() => JSON.parse(localStorage[Object.keys(localStorage).find(k => k.startsWith('cat-puzzle.game'))]).regions)
+    const again = async () => { const was = await regions(); await restart.click(); check(await regions() !== was, 'the same board after a wrong cat') }
+    const wrong = async () => cat((answerOf(await regions())[0] + 1) % N)
+    await board.waitFor()
+    await cat(RIGHT[0]); await restart.click()
+    check(await regions() === FIRST, 'the board turns without a wrong cat')
+    await wrong(); await shot('12-wrong-cat')
+    const size = await restart.boundingBox()
+    await again(); await shot('13-turned')
+    for (let k = 0; k < 2; k++) { await wrong(); await again() }
+    await wrong()
+    check(await restart.isDisabled() && /^重来\s*[45]$/.test(await says()), `the fourth retry says "${await says()}"`)
+    check(JSON.stringify(await restart.boundingBox()) === JSON.stringify(size), 'the button moves while it counts')
+    const kept = await regions()
+    await page.reload(); await board.waitFor()
+    check(await restart.isDisabled() && await regions() === kept && await page.locator('.cp-stage .is-miss').count() === 1, 'a reload brings a new try')
+    await shot('14-wait')
+    await page.waitForFunction(() => !document.querySelector('.cp-foot .btn').disabled, null, { timeout: 7000 })
+    check(await says() === '重来', 'the count stays on the button')
+    await again()
+    await solve(await regions())
+    check(await state() === 'solved', 'a turned board is not solved')
+    await sleep(300)
+    check(JSON.stringify(posts.at(-1)) === JSON.stringify(['level/*', { cats: RIGHT }]), `a turned board sent ${JSON.stringify(posts.at(-1))}`)
+  }, { theme })
+
   await scenario('a big level', width, async ({ check, cat, swipe, shot, cells }) => {
     check(await cells.count() === 81, 'not the level the server gave')
     const a = answerOf(LEVELS[BIG - 1])
@@ -228,7 +256,7 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
     check(await page.locator('.cp-title').innerText() === '第 21 关', 'the next level does not follow')
   }, { theme, at: 25, rest: 26 })
 
-  await scenario('the daily puzzle', width, async ({ page, check, shot, solve, posts, server: s }) => {
+  await scenario('the daily puzzle', width, async ({ page, check, shot, solve, cat, mark, posts, server: s }) => {
     const begin = page.locator('.cp-cover .btn')
     await begin.waitFor()
     check(!posts.length, 'the clock started before Start')
@@ -239,6 +267,11 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
     await sleep(1300)
     check(/^1:0[67]$/.test(await clock.innerText()), `the clock shows ${await clock.innerText()}`)
     await shot('8-daily')
+    const wrong = (answerOf(daily[0])[0] + 1) % 7
+    for (let k = 0; k < 5; k++) {                                                  // here Restart neither turns nor waits
+      await cat(wrong); check(await mark(wrong) === 'miss', 'the daily board turned')
+      await page.locator('.cp-foot .btn').first().click({ timeout: 1000 })
+    }
     s.down = true
     await solve(daily[0])
     await page.locator('.cp-foot .btn-primary').waitFor()

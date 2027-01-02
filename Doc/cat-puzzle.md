@@ -8,6 +8,7 @@ cat in every row, every column and every colour; no two cats touch, corners incl
 - One tap (or click) marks a cell with a cross, another takes the cross away.
 - Two taps put a cat there. A right one stays. A wrong one leaves a red cross and costs
   one of two hearts; without hearts the puzzle starts again with the same button as *Restart*.
+  In the levels that turns the board, see *Trying out answers*.
 - A finger or the mouse drawn over cells crosses all of them. Started on a cross it takes the
   crosses away instead. Cats and red crosses stay. The board never scrolls or zooms.
 - Every cell that changes is heard: a cross, a cross taken away, a cat, a wrong cat, the last
@@ -45,6 +46,24 @@ keeps the board only when
 The other numbers up to 100 were the puzzles of 1.1.60. Their clears stay in `cat_clears`:
 21 to 100 still count on the leaderboard and in the level number, 1 to 20 were the old
 starter levels and do not. New puzzles need new numbers.
+
+### Trying out answers
+
+Restart gives the hearts back, so guessing until it fits must not pay. Only in the levels, and
+only after a wrong cat in this game:
+
+- Restart turns the board (`turned`): all eight ways, rotated and mirrored, come by before one
+  comes back. Rows, columns, colours and neighbours are the same from every side, so it still
+  has exactly one solution and is as hard as before. A cell remembered by its place is of little
+  use.
+- Three such retries are free. After that Restart waits from the last wrong cat on: 5, 10, 20, 40,
+  then always 60 seconds (`WAITS`), counted down on the button. The next level starts from zero.
+
+Restart without a wrong cat keeps the board and counts nothing. The game is kept in the browser
+(`cat-puzzle.game.v1:<username>`), so leaving the page or a reload brings back the same board,
+marks, hearts and wait. Another device, cleared browser data, or a second tab opened before the
+wrong cats still has a fresh game: that is accepted.
+The server only knows the untouched board: a solved one is sent as that board's solution.
 
 ## Daily puzzle and leaderboards
 
