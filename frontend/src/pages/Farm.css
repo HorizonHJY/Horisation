@@ -181,6 +181,7 @@
 .farm-scene--dusk .farm-land .farm-crop { filter: brightness(.94) sepia(.1); }
 /* At night the field sits in the same light as the scene; crops stay a step brighter so they read. */
 .farm-scene--night .farm-land .farm-soil { filter: brightness(.6) saturate(.8) hue-rotate(-8deg); }
+.farm-scene--night .farm-land--locked:not(.farm-land--pit) .farm-soil { filter: brightness(.55) saturate(.7) hue-rotate(16deg); }
 .farm-scene--night .farm-land .farm-crop { filter: brightness(.78) saturate(.9); }
 .farm-land.farm-tutorial-target { outline: 0; }
 .farm-land--pending .farm-crop { opacity: .55; }
