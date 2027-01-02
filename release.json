@@ -1,8 +1,8 @@
 {
-  "version": "1.1.72",
-  "display": "1.1.72",
-  "git_sha": "08531150",
-  "released_at": "2027-01-02T14:25:17Z",
-  "summary_zh": "聊天有了圣路易斯线描图背景，私聊可以滑动清空或一键清空，好友单独一栏并能折叠。",
-  "summary_en": "Chats now have a background of St. Louis line drawings, private chats can be cleared by swiping or all at once, and friends have their own section that folds."
+  "version": "1.1.73",
+  "display": "1.1.73",
+  "git_sha": "7332926f",
+  "released_at": "2027-01-02T14:51:13Z",
+  "summary_zh": "猫猫归位加到 1000 关，难度有起有伏，偶尔会冒出一关特别难的；每日挑战也更难了。",
+  "summary_en": "Cats in Place now has 1,000 levels that go up and down in difficulty, with a really hard one now and then, and the daily puzzle is harder too."
 }
