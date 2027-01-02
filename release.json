@@ -1,8 +1,8 @@
 {
-  "version": "1.1.78",
-  "display": "1.1.78",
-  "git_sha": "ce0f4046",
-  "released_at": "2027-01-02T17:35:39Z",
-  "summary_zh": "裁剪群头像时可以缩小到放下整张图，群头像现在是圆形；个人头像、好去处和攻略封面也能这样缩小。",
-  "summary_en": "You can now zoom out to fit a whole picture when cropping, and group pictures are round; profile pictures, place and guide covers zoom out the same way."
+  "version": "1.1.79",
+  "display": "1.1.79",
+  "git_sha": "a311be48",
+  "released_at": "2027-01-02T18:06:43Z",
+  "summary_zh": "邀请好友进群时，可以选直接拉进群，或者发一张邀请卡片，对方点了加入才进群。",
+  "summary_en": "When adding friends to a group, you can add them directly or send an invite card they accept in the chat."
 }
