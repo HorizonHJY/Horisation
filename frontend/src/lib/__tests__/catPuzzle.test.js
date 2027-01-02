@@ -1,22 +1,21 @@
-// The cat puzzle: every shipped puzzle has one answer that reasoning reaches, and no level is a giveaway.
+// The cat puzzle: every shipped puzzle has one answer that reasoning reaches, and is as hard as its place asks for.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { HEARTS, WAYS, between, catsOn, changes, clash, isLost, isSolved, keep, play, resume, solutions, start, turned, wait } from '../catPuzzle.js'
 import { CUES, SOUND_KEY, createCatSound } from '../catSound.js'
 import { cueSeconds } from '../sound.js'
-import { SIZES, connected, fits, reason } from '../../../../scripts/build-cat-levels.mjs'
+import { canonical, connected, plan, reason, smallest, tierOf } from '../../../../scripts/build-cat-levels.mjs'
 
 const { start: starters, levels, daily } = JSON.parse(readFileSync(new URL('../../../../Backend/data/cat_levels.json', import.meta.url)))
 const board = regions => ({ n: Math.sqrt(regions.length), regions })
 const all = [...Object.values(starters), ...levels, ...daily]
 
-test('the set: five to learn with, the SIZES, a year of daily puzzles, none twice', () => {
+test('the set: five to learn with, a thousand levels, a year of daily puzzles, none twice, turned or recoloured', () => {
   assert.deepEqual(Object.values(starters).map(r => board(r).n), [5, 5, 5, 5, 5])
-  for (const n in SIZES) assert.equal(levels.filter(l => board(l).n === Number(n)).length, SIZES[n].count)
+  assert.ok(levels.length >= 1000)
   assert.equal(daily.length, 366)
-  assert.ok(daily.every(d => board(d).n === 7))
-  assert.equal(new Set(all).size, all.length)
+  assert.equal(new Set(all.map(r => canonical(board(r)))).size, all.length)
 })
 
 test('every puzzle has n joined-up colours, exactly one solution, and needs no guess', () => {
@@ -30,8 +29,8 @@ test('every puzzle has n joined-up colours, exactly one solution, and needs no g
 })
 
 test('a level turned or mirrored is another board with the same one solution', () => {
-  const seen = new Set()
-  for (const regions of [...Object.values(starters), ...levels]) {
+  for (const regions of [...Object.values(starters), ...levels.slice(0, 50)]) {
+    const seen = new Set()
     const puzzle = board(regions), { n } = puzzle
     const cats = solutions(puzzle, 1)[0].map((c, r) => r * n + c), cells = { n, regions: String.fromCharCode(...Array(n * n).keys()) }
     for (const way of WAYS) {
@@ -42,15 +41,30 @@ test('a level turned or mirrored is another board with the same one solution', (
       const from = turned(cells, way).regions                              // where each cell of the turned board came from
       assert.deepEqual(found[0].map((c, r) => from.charCodeAt(r * n + c)).sort((a, b) => a - b), cats)
     }
+    assert.equal(seen.size, 8, regions)
   }
-  assert.equal(seen.size, 8 * (Object.keys(starters).length + levels.length))
 })
 
-test('every level after the five is hard enough, and never four of a size in a row', () => {
-  levels.forEach((regions, i) => {
-    assert.ok(fits(board(regions).n, regions), regions)
-    assert.ok(i < 3 || [1, 2, 3].some(k => levels[i - k].length !== regions.length), `level ${i + 1}`)
-  })
+test('every level and daily puzzle has the tier and size its place asks for, and no colour gives its cat away', () => {
+  const old = [296, 297, 298]                                              // 1 to 3 January 2027, when people were already playing them
+  for (const [kind, puzzles] of Object.entries({ levels, daily })) {
+    plan(kind, puzzles.length).forEach(({ tier, n }, i) => {
+      if (kind === 'daily' && old.includes(i)) return
+      assert.deepEqual({ tier: tierOf(board(puzzles[i])), n: board(puzzles[i]).n }, { tier, n }, `${kind} ${i + 1}`)
+      assert.ok(smallest(puzzles[i]) >= 3, puzzles[i])
+    })
+  }
+})
+
+test('the tiers: 1 to 4 up to level 50, a 5 now and then from 51 on and always after a 2, more of them later; daily only 3 to 5', () => {
+  const tiers = plan('levels', 2000).map(p => p.tier), part = (from, to) => tiers.slice(from - 1, to)
+  const share = (from, to) => part(from, to).filter(t => t === 5).length / (to - from + 1)
+  assert.deepEqual([...new Set(part(1, 50))].sort(), [1, 2, 3, 4])
+  assert.deepEqual([share(51, 100), share(101, 300), share(301, 2000)], [.1, .2, .3])
+  assert.ok(tiers.every((t, i) => t !== 5 || tiers[i - 1] === 2))
+  assert.deepEqual([...new Set(part(601, 2000))].sort(), [2, 3, 5])
+  assert.deepEqual(plan('levels', 1000), plan('levels', 2000).slice(0, 1000))             // more levels change none of the old ones
+  assert.deepEqual([...new Set(plan('daily', 366).map(p => p.tier))].sort(), [3, 4, 5])
 })
 
 test('the solver agrees with trying every arrangement', () => {

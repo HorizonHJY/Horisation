@@ -432,7 +432,7 @@ Added 2026-12-30 by `gomoku_db.init_gomoku_db()`. The only record of points: a p
 | Column | Type | Description |
 |--------|------|-------------|
 | username, level | TEXT, INTEGER | Primary key: a level counts once. Numbers: see `Doc/cat-puzzle.md` (Levels) |
-| at | BIGINT | Epoch ms of the first clear; breaks ties on the leaderboard and counts the five of each six hours |
+| at | BIGINT | Epoch ms of the first clear; breaks ties on the leaderboard and counts the twenty of each six hours |
 
 ### Table: `cat_dailies` (Cats in Place: the daily puzzle)
 

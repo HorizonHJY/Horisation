@@ -9,6 +9,7 @@
 import { mkdirSync, readFileSync, renameSync } from 'node:fs'
 import path from 'node:path'
 import { solutions } from '../src/lib/catPuzzle.js'
+import { plan } from '../../scripts/build-cat-levels.mjs'
 import { REPO, USER, collectErrors, ensureServer, json, launchBrowser, loadPlaywright, mockApi, printTable, quietInit, sleep } from './smoke-lib.mjs'
 
 const SHOTS = process.env.SHOT_DIR, ENGINE = process.env.ENGINE || 'chromium'
@@ -21,10 +22,11 @@ const VIEWS = {
 const { start, levels, daily } = JSON.parse(readFileSync(path.join(REPO, 'Backend/data/cat_levels.json'), 'utf8'))
 const answerOf = regions => solutions({ n: Math.sqrt(regions.length), regions }, 1)[0]
 const FIVE = Object.values(start), LEVELS = [...FIVE, ...levels]
-/** The nth level somebody plays, as the server gives it. Numbers start at 101 after the five. */
-const nth = n => ({ level: n > 5 ? 95 + n : Number(Object.keys(start)[n - 1]), regions: LEVELS[n - 1], ...(n > 5 ? { number: n - 5 } : { number: n, of: 5 }) })
+/** The nth level somebody plays, as the server gives it. Numbers start at 201 after the five. */
+const nth = n => ({ level: n > 5 ? 195 + n : Number(Object.keys(start)[n - 1]), regions: LEVELS[n - 1], ...(n > 5 ? { number: n - 5 } : { number: n, of: 5 }) })
 const REST = { limit: 20, opens_at: Date.parse('2027-01-01T00:00:00Z') }                         // 18:00 in Chicago, and past
 const BIG = LEVELS.findIndex(l => l.length === 81) + 1
+const TIERS = [1, 2, 3, 4, 5].map(tier => FIVE.length + plan('levels', 100).findIndex(p => p.tier === tier) + 1)   // the first level of each
 const PEOPLE = ['Mia', 'Leo', 'Ana', 'Kai', 'Zoe'].map((display_name, i) => ({ username: display_name.toLowerCase(), display_name, avatar_url: null, place: i + 1 }))
 
 /** Waits with frames running: an idle headless WebKit draws none, so nothing would move. */
@@ -267,7 +269,7 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
     await sleep(1300)
     check(/^1:0[67]$/.test(await clock.innerText()), `the clock shows ${await clock.innerText()}`)
     await shot('8-daily')
-    const wrong = (answerOf(daily[0])[0] + 1) % 7
+    const answer = answerOf(daily[0]), wrong = (answer[0] + 1) % answer.length
     for (let k = 0; k < 5; k++) {                                                  // here Restart neither turns nor waits
       await cat(wrong); check(await mark(wrong) === 'miss', 'the daily board turned')
       await page.locator('.cp-foot .btn').first().click({ timeout: 1000 })
@@ -299,7 +301,8 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
 }
 
 // ── What fits on the screen without scrolling ──
-for (const at of [3, BIG]) for (const [width, height] of [[390, 844], [390, 750], [390, 664], [1024, 768], [1440, 900]]) {
+const SCREENS = [[390, 844], [1440, 900], [390, 750], [390, 664], [1024, 768]]
+for (const [at, width, height] of [...[3, BIG].flatMap(at => SCREENS.map(s => [at, ...s])), ...TIERS.flatMap(at => SCREENS.slice(0, 2).map(s => [at, ...s]))]) {
   await scenario(`level ${at} fits ${height}`, width, async ({ page, board, shot, check }) => {
     await board.waitFor()
     await frames(page, 600)
