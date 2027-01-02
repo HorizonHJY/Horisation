@@ -57,6 +57,52 @@ export function RowMenu({ label, items, icon = 'fa-ellipsis-h', className = '' }
   )
 }
 
+const SWIPE = 72   // px, the width of .fr-swipe__act under a finger
+
+/** A list row with one action under it. A finger drags the row left or right
+    and the button shows; a mouse gets the same button on hover. Only a press
+    on the button acts. */
+export function SwipeRow({ icon, text, label, onAction, children }) {
+  const ref  = useRef(null)
+  const drag = useRef(null)
+  const left = useRef(false)          // the side the button is on, kept while the row slides shut
+  const [x, setX] = useState(0)
+  if (x) left.current = x > 0
+  useEffect(() => {
+    if (!x) return
+    const onDoc = (e) => { if (!ref.current.contains(e.target)) setX(0) }
+    document.addEventListener('pointerdown', onDoc)
+    return () => document.removeEventListener('pointerdown', onDoc)
+  }, [x])
+  const settle = () => {
+    const to = drag.current?.to
+    if (to !== undefined) setX(Math.abs(to) > SWIPE / 2 ? Math.sign(to) * SWIPE : 0)
+    drag.current = null
+  }
+  return (
+    <div ref={ref} className={`fr-swipe${x ? ' is-open' : ''}${left.current ? ' is-left' : ''}`}>
+      <button type="button" className="fr-swipe__act" aria-label={label} title={label}
+              onClick={() => { setX(0); onAction() }}>
+        <i className={`fas ${icon}`} aria-hidden="true" /><span>{text}</span>
+      </button>
+      <div className="fr-swipe__row" style={x ? { transform: `translateX(${x}px)`, transition: drag.current ? 'none' : undefined } : undefined}
+           onPointerDown={e => { if (e.pointerType !== 'mouse') drag.current = { from: e.clientX - x } }}
+           onPointerMove={e => {
+             const d = drag.current
+             if (!d) return
+             const to = e.clientX - d.from
+             if (d.to === undefined && Math.abs(to - x) < 8) return
+             d.to = Math.max(-SWIPE, Math.min(SWIPE, to))
+             setX(d.to)
+           }}
+           onPointerUp={settle} onPointerCancel={settle}
+           onClickCapture={e => { if (x) { e.stopPropagation(); setX(0) } }}>
+        {children}
+      </div>
+    </div>
+  )
+}
+
 /** The bar over the right pane: back on a phone, ✕ on a desktop. `children`
     sits next to the title. */
 export function ChatHead({ avatar, title, sub, menu, onClose, children }) {

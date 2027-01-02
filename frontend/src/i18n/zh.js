@@ -660,8 +660,7 @@ const zh = {
       "groupsSection": "群聊",
       "privateSection": "私聊",
       "repliedToYou": "[回复了你]",
-      "noMessagesSection": "没有消息的好友",
-      "sayHello": "打个招呼吧",
+      "friendsSection": "好友",
       "search": "搜索好友和群组",
       "noMatch": "没有找到。",
       "from": "{name}："
@@ -867,6 +866,16 @@ const zh = {
       "offer": "出价：{amount} · {title}"
     },
     "pageTitle": "好友",
+    "clear": {
+      "do": "清空",
+      "menu": "清空聊天",
+      "one": "清空和 {name} 的聊天",
+      "all": "清空全部私聊",
+      "title": "清空和 {name} 的聊天？",
+      "message": "你这边的记录会全部清掉，对方那边还在。",
+      "allTitle": "清空全部私聊？",
+      "allMessage": "你这边的私聊记录会全部清掉，对方那边还在。群聊不受影响。"
+    },
     "unfriend": {
       "title": "删除好友？",
       "message": "{name} 将不再是你的好友，聊天记录会保留。",
