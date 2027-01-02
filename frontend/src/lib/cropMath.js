@@ -1,31 +1,38 @@
 // Pure geometry for the upload crop dialog (components/ImageCropModal.jsx).
 //
 // The crop is described independently of screen size: `zoom` (1 = the largest
-// rectangle of the requested aspect that fits in the picture) and the centre
-// of that rectangle as a fraction of the picture (`cx`, `cy`, 0–1). Everything
-// here is in source-image pixels, so the same numbers drive the on-screen
-// preview and the canvas export.
+// rectangle of the requested aspect that fits in the picture; below 1 the
+// rectangle is larger than the picture) and the centre of that rectangle as a
+// fraction of the picture (`cx`, `cy`, 0–1). Everything here is in source-image
+// pixels, so the same numbers drive the on-screen preview and the canvas export.
 
-export const MIN_ZOOM = 1
 export const MAX_ZOOM = 4
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 
-export function clampZoom(zoom) {
-  return clamp(Number.isFinite(zoom) ? zoom : MIN_ZOOM, MIN_ZOOM, MAX_ZOOM)
+/** The zoom at which the whole picture is inside the frame, corners included
+ *  when the frame is round. */
+export function minZoom({ nw, nh, aspect, round = false }) {
+  const w = nw, h = nh * aspect                   // both measured along the frame's width
+  return Math.min(w, h) / (round ? Math.hypot(w, h) : Math.max(w, h))
 }
 
-/** The source rectangle {sx, sy, sw, sh} the crop covers. Never leaves the
- *  picture: a centre too close to an edge is pulled back in. */
-export function cropRect({ nw, nh, aspect, zoom = 1, cx = 0.5, cy = 0.5 }) {
+export function clampZoom(zoom, min = 1) {
+  return clamp(Number.isFinite(zoom) ? zoom : 1, min, MAX_ZOOM)
+}
+
+// Along one axis: a crop inside the picture stays inside it, and a picture
+// smaller than the crop sits in the middle.
+const place = (centre, size, full) => (size < full ? clamp(centre * full - size / 2, 0, full - size) : (full - size) / 2)
+
+/** The source rectangle {sx, sy, sw, sh} the crop covers. */
+export function cropRect({ nw, nh, aspect, round, zoom = 1, cx = 0.5, cy = 0.5 }) {
   if (!(nw > 0) || !(nh > 0) || !(aspect > 0)) return { sx: 0, sy: 0, sw: 0, sh: 0 }
-  const z = clampZoom(zoom)
+  const z = clampZoom(zoom, minZoom({ nw, nh, aspect, round }))
   const fitW = Math.min(nw, nh * aspect)
   const sw = fitW / z
   const sh = sw / aspect
-  const sx = clamp(cx * nw - sw / 2, 0, nw - sw)
-  const sy = clamp(cy * nh - sh / 2, 0, nh - sh)
-  return { sx, sy, sw, sh }
+  return { sx: place(cx, sw, nw), sy: place(cy, sh, nh), sw, sh }
 }
 
 /** The centre the crop really has after clamping, so a drag past the edge

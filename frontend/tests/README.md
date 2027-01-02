@@ -354,7 +354,7 @@ detail hero each get a square logo (`fixtures/square-logo.png`), a portrait
 photo and a 16:9 one (`fixtures/wide-bands.png`); the frame measures 16:9, the
 first two are shown whole over a blurred copy (the red top band and the blue
 bottom band are both read back from a screenshot of the frame), the 16:9 one
-fills, the status chip / price badge is the top element at its own centre, a
+fills, groups show the square one as a circle, the status chip / price badge is the top element at its own centre, a
 row without a cover keeps its icon, nothing overflows sideways.
 `COVER_SHOTS=before` runs only this part without assertions and writes
 `before-*.png`, for a checkout that predates the change. Then the Home shelf and Market card frames measure 4:5; a portrait photo
@@ -362,8 +362,11 @@ fills (`object-fit: cover`) and a 900×600 one (`fixtures/landscape-bands.png`)
 is shown whole over its blurred copy; a 600×900 three-band fixture
 (`tests/fixtures/portrait-bands.png`) goes through the crop dialog on Places
 (default keeps the middle band, a drag keeps the top, Escape keeps nothing),
-Groups (arrow keys keep the bottom) and the Profile avatar (square, ring
-overlay, the upload body is the cropped `.jpg`). `BOOTSTRAP_CSS=/path/to/
+Groups (round, arrow keys keep the bottom) and the Profile avatar (square, ring
+overlay, the upload body is the cropped `.jpg`). On Places and Groups it is also
+zoomed all the way out (a two-finger pinch sent as touch events at 390, the
+wheel at 1440, then the slider): the whole photo is in the frame, in a round one
+with its corners on the circle, and the file holds its top and bottom bands. `BOOTSTRAP_CSS=/path/to/
 bootstrap.min.css` serves a local copy when the CDN is unreachable; without
 Bootstrap the dialogs are not positioned and the check is meaningless.
 

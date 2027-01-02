@@ -3,15 +3,36 @@ import { createPortal } from 'react-dom'
 import Modal from './Modal'
 import { useI18n } from '../i18n'
 import {
-  MIN_ZOOM, MAX_ZOOM, clampZoom, cropRect, clampCenter, panBy, outputSize, croppedName,
+  MAX_ZOOM, minZoom, clampZoom, cropRect, clampCenter, panBy, outputSize, croppedName,
 } from '../lib/cropMath'
 import './ImageCropModal.css'
 
+/** A blurred copy of the picture that fills the frame, as a small canvas. Made
+ *  by shrinking it and growing it back in steps: Safari has no canvas `filter`. */
+function blurredCopy(img, { nw, nh }, aspect) {
+  const { sx, sy, sw, sh } = cropRect({ nw, nh, aspect })
+  let from = img, box = [sx, sy, sw, sh]
+  for (const w of [128, 32, 12, 24, 48, 96, 192]) {
+    const c = document.createElement('canvas')
+    c.width = w; c.height = Math.max(1, Math.round(w / aspect))
+    const ctx = c.getContext('2d')
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, c.width, c.height)
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(from, ...box, 0, 0, c.width, c.height)
+    from = c; box = [0, 0, c.width, c.height]
+  }
+  const ctx = from.getContext('2d')
+  ctx.fillStyle = 'rgba(0, 0, 0, .08)' // token-lint-allow: canvas paint, as dark as FramedPhoto's copy
+  ctx.fillRect(0, 0, from.width, from.height)
+  return from
+}
+
 /**
- * The one crop step for uploads that land in a fixed-shape frame (avatar 1:1,
- * group and place covers 16:9). The frame on the page crops with
- * `object-fit: cover` either way; this lets the person choose which part
- * survives instead of losing the top and bottom of a phone photo by default.
+ * The one crop step for uploads that land in a fixed-shape frame (profile and
+ * group pictures round, place and guide covers 16:9). Opens filling the frame;
+ * zoomed out, the whole picture fits (inside the circle when `round`) and a
+ * blurred copy of it fills the rest, in the saved picture too.
  *
  * Drag to move, slider / wheel / pinch to zoom, arrow keys and + − on the
  * focused frame. Confirm hands back a JPEG `File` already cut to `aspect`
@@ -24,6 +45,7 @@ export default function ImageCropModal({
   const { t } = useI18n()
   const [src, setSrc] = useState('')
   const [nat, setNat] = useState(null)            // { nw, nh }
+  const [backdrop, setBackdrop] = useState(null)  // { canvas, url }
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [view, setView] = useState({ zoom: 1, cx: 0.5, cy: 0.5 })
@@ -50,20 +72,31 @@ export default function ImageCropModal({
     return () => ro.disconnect()
   }, [])
 
-  const crop = nat ? { ...nat, aspect, ...view } : null
+  const onLoad = (e) => {
+    const img = e.currentTarget
+    const size = { nw: img.naturalWidth, nh: img.naturalHeight }
+    try {
+      const canvas = blurredCopy(img, size, aspect)
+      setBackdrop({ canvas, url: canvas.toDataURL() })
+      setNat(size)
+    } catch { setFailed(true) }
+  }
+
+  const min = nat ? minZoom({ ...nat, aspect, round }) : 1
+  const crop = nat ? { ...nat, aspect, round, ...view } : null
   const rect = crop ? cropRect(crop) : null
   const scale = rect && rect.sw ? frameW / rect.sw : 0
 
   const move = useCallback((dx, dy) => {
-    setView(v => (nat ? { ...v, ...panBy({ ...nat, aspect, ...v }, dx, dy, frameW) } : v))
-  }, [nat, aspect, frameW])
+    setView(v => (nat ? { ...v, ...panBy({ ...nat, aspect, round, ...v }, dx, dy, frameW) } : v))
+  }, [nat, aspect, round, frameW])
 
   const zoomTo = useCallback((next) => {
     setView(v => {
-      const zoom = clampZoom(next(v.zoom))
-      return nat ? { zoom, ...clampCenter({ ...nat, aspect, ...v, zoom }) } : v
+      const zoom = clampZoom(next(v.zoom), min)
+      return nat ? { zoom, ...clampCenter({ ...nat, aspect, round, ...v, zoom }) } : v
     })
-  }, [nat, aspect])
+  }, [nat, aspect, round, min])
 
   const onPointerDown = (e) => {
     if (!nat || busy) return
@@ -131,12 +164,16 @@ export default function ImageCropModal({
     const ctx = canvas.getContext('2d')
     if (!ctx) { setFailed(true); return }
     setBusy(true)
-    // JPEG has no alpha: a transparent PNG would otherwise come out black.
-    ctx.fillStyle = '#fff'
-    ctx.fillRect(0, 0, w, h)
+    const k = w / rect.sw
+    // Whole pixels, so the picture has no soft edge against the blurred copy.
+    const box = [-rect.sx, -rect.sy, nat.nw, nat.nh].map(v => Math.round(v * k))
     ctx.imageSmoothingQuality = 'high'
     try {
-      ctx.drawImage(imgRef.current, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, w, h)
+      ctx.drawImage(backdrop.canvas, 0, 0, w, h)
+      // JPEG has no alpha: a transparent PNG sits on white.
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(...box)
+      ctx.drawImage(imgRef.current, ...box)
     } catch {
       setBusy(false); setFailed(true); return
     }
@@ -161,7 +198,10 @@ export default function ImageCropModal({
             <div
               ref={frameRef}
               className={`crop-frame${round ? ' crop-frame--round' : ''}${ready ? '' : ' crop-frame--idle'}`}
-              style={{ aspectRatio: String(aspect), maxWidth: `calc(60vh * ${aspect})` }}
+              style={{
+                aspectRatio: String(aspect), maxWidth: `calc(60vh * ${aspect})`,
+                backgroundImage: ready ? `url(${backdrop.url})` : undefined,
+              }}
               tabIndex={ready ? 0 : -1}
               role="group"
               aria-label={t('crop.frameAria')}
@@ -177,7 +217,7 @@ export default function ImageCropModal({
                   src={src}
                   alt=""
                   draggable={false}
-                  onLoad={(e) => setNat({ nw: e.currentTarget.naturalWidth, nh: e.currentTarget.naturalHeight })}
+                  onLoad={onLoad}
                   onError={() => setFailed(true)}
                   style={ready && scale ? {
                     width: nat.nw * scale,
@@ -195,9 +235,10 @@ export default function ImageCropModal({
                   <label className="crop-zoom">
                     <span>{t('crop.zoom')}</span>
                     <input
-                      type="range" min={MIN_ZOOM} max={MAX_ZOOM} step="0.01"
-                      value={view.zoom} disabled={!ready || busy}
-                      onChange={(e) => zoomTo(() => Number(e.target.value))}
+                      type="range" min={Math.log(min)} max={Math.log(MAX_ZOOM)} step="any"
+                      value={Math.log(view.zoom)} aria-valuetext={`${Math.round(view.zoom * 100)}%`}
+                      disabled={!ready || busy}
+                      onChange={(e) => zoomTo(() => Math.exp(Number(e.target.value)))}
                     />
                   </label>
                   <p className="crop-hint">{t('crop.hint')}</p>
