@@ -63,6 +63,12 @@ export function iWon(result, username) {
   return (me.role === 'sleepy') === (result.winner === 'sleepy')
 }
 
+/** The thief's choice after one more tap: a chosen tile is let go, a new one is
+ *  added, and with `need` already chosen it takes the place of the oldest. */
+export function toggleChoice(chosen, target, need) {
+  return chosen.includes(target) ? chosen.filter(u => u !== target) : [...chosen, target].slice(-need)
+}
+
 /** A stable key for "this hour of this round", used to forget a tap when the
  *  clock moves on. */
 export function tapKey(room) {

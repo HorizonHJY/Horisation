@@ -208,7 +208,11 @@
 .ct-tile:disabled { cursor: default; opacity: 0.62; }
 /* Night tiles look the same whether or not this phone may press one. */
 .ct-tile--night[aria-disabled="true"] { cursor: default; }
-.ct-tile--night[aria-disabled="true"]:active { transform: none; box-shadow: 0 3px 0 var(--pt-ink); }
+.ct-tile--night[aria-disabled="true"]:active,
+.ct-board__confirm[aria-disabled="true"]:active:not(:disabled) { transform: none; box-shadow: 0 3px 0 var(--pt-ink); }
+.ct-board__confirm[aria-disabled="true"] { cursor: default; }
+/* On a phone the kitchen gives up the height of the button, so it sits where the last row of tiles was. */
+@media (max-width: 959.98px) { .pt-stage:has(.ct-board__confirm) .ct-scene { aspect-ratio: 400 / 128; } }
 .pt-stage[data-time="dawn"] .ct-tile.is-picked { border-color: var(--pt-ink); box-shadow: 0 0 0 3px var(--pt-accent-deep), 0 3px 0 var(--pt-ink); }
 .pt-stage[data-time="dawn"] .ct-tile.is-picked .ct-tile__mark { color: #8a4b06; border-color: var(--pt-accent-deep); }
 .ct-voted { display: grid; justify-items: center; gap: 10px; padding: 10px 0; }
@@ -218,7 +222,7 @@
 .ct-verdict--sleepy { background: linear-gradient(180deg, #d9f0e4, #bfe3d0); }
 .ct-verdict--thief { background: linear-gradient(180deg, #ffe6a6, #ffd45c); }
 .ct-verdict--scapegoat { background: linear-gradient(180deg, #ebe4f4, #d3c6e6); }
-.ct-verdict h2 { margin: 2px 0 6px; font-size: 23px; font-weight: 800; color: var(--pt-ink); line-height: 1.25; }
+.ct-verdict h2 { margin: 2px 0 6px; font-size: 23px; font-weight: 800; color: var(--pt-ink); line-height: 1.25; text-wrap: balance; }
 .ct-verdict p { margin: 0; font-size: 14.5px; color: #4a4866; }
 .ct-verdict__you { font-weight: 700; letter-spacing: 0.08em; min-height: 1.2em; }
 .ct-flips { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }

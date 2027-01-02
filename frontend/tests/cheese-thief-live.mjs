@@ -312,9 +312,23 @@ if (N > 4) {
   await everyone(p => settle(p, '.ct-tiles .ct-tile'))
   await sleep(700)
   const mine = (await stateOf(thief)).me
-  await stageShot(thief, '06-pick-thief-390')
-  await stageShot(aSleepy, '06-pick-other-390')
+  // The button is on every phone and looks the same on each, before, during
+  // and after the choice: nothing about it says whose phone is the thief's.
+  const confirmOf = (p) => p.page.locator('.ct-board__confirm').evaluate(b => {
+    const r = b.getBoundingClientRect(), s = document.querySelector('.pt-stage').getBoundingClientRect(), c = getComputedStyle(b)
+    return [b.innerText, Math.round(r.x - s.x), Math.round(r.y - s.y), Math.round(r.width), Math.round(r.height), c.backgroundImage, c.color, c.opacity, c.boxShadow, c.filter].join('|')
+  })
+  const sameButton = async (when) => {
+    const looks = await everyone(confirmOf)
+    assert.equal(new Set(looks).size, 1, `the button gives the thief away ${when}: ${[...new Set(looks)].join(' <> ')}`)
+  }
+  await sameButton('before the choice')
+  const reach = await thief.page.evaluate(() => Math.round(document.querySelector('.ct-board__confirm').getBoundingClientRect().bottom - document.querySelector('.pt-stage').getBoundingClientRect().top))
+  console.log(`confirm button ends ${reach}px into the stage`)
+  assert.ok(reach <= 700, 'the button is in reach without scrolling past the tiles')
+  await Promise.all([stageShot(thief, '06-pick-thief-390'), stageShot(aSleepy, '06-pick-other-390')])
   await aSleepy.page.locator('.ct-tile').first().click({ force: true })
+  await aSleepy.page.locator('.ct-board__confirm').click({ force: true })
   await sleep(300)
   assert.equal(await aSleepy.page.locator('.ct-tile.is-picked').count(), 0, 'only the thief chooses')
   if (mine.choose > 0) {
@@ -325,11 +339,35 @@ if (N > 4) {
     // at a table of eight the thief happens to pick the scapegoat
     const goatName = N === 8 && goat && st.players.find(x => x.username === goat.username).display_name
     order.sort((a, b) => (names[b] === goatName) - (names[a] === goatName))
-    for (const k of order.slice(0, mine.choose)) await thief.page.locator('.ct-tile').nth(k).click()
+    const tile = (k) => thief.page.locator('.ct-tile').nth(k)
+    const pickedNames = () => thief.page.locator('.ct-tile.is-picked .ct-tile__name').allInnerTexts()
+    const final = order.slice(0, mine.choose)
+    const first = order.length > mine.choose ? order.slice(-mine.choose) : final
+    for (const k of first) await tile(k).click()
     await thief.page.locator('.ct-tile.is-picked').nth(mine.choose - 1).waitFor({ timeout: 3000 })
+    assert.equal((await stateOf(thief)).me.picked, null, 'choosing sends nothing')
+    await stageShot(thief, '06-pick-thief-chosen-390')
+    // change of mind: let go of the first choice, then take the others
+    for (const k of first) await tile(k).click()
+    assert.equal((await pickedNames()).length, 0, 'a second tap lets a tile go')
+    for (const k of final) await tile(k).click()
+    assert.deepEqual((await pickedNames()).sort(), final.map(k => names[k]).sort(), 'the new choice shows')
+    await sameButton('with a full choice')
+    await stageShot(thief, '06-pick-thief-changed-390')
+    // at a table of six it is never confirmed: a full choice still counts when the call to close comes
+    if (N !== 6) await thief.page.locator('.ct-board__confirm').click()
+    await thief.page.waitForFunction(async (c) => {
+      const r = await fetch(`/api/cheese-thief/rooms/${c}`, { credentials: 'include' }).then(x => x.json())
+      return r.room.me.picked || r.room.phase.name !== 'pick'
+    }, code, { timeout: 20000 })
+    const sent = (await stateOf(thief)).me.picked || []
+    assert.deepEqual(sent.map(u => st.players.find(x => x.username === u).display_name).sort(), final.map(k => names[k]).sort(), 'the last choice is the one that counts')
+    await sameButton('once confirmed')
   }
-  await sleep(500)
   await stageShot(thief, '06-pick-thief-done-390')
+  await thief.page.setViewportSize({ width: 1440, height: 900 })
+  await stageShot(thief, '06-pick-thief-done-1440')
+  await thief.page.setViewportSize(PHONE.viewport)
 }
 
 await waitPhase('dawn')
@@ -388,6 +426,8 @@ assert.equal(await aSleepy.page.locator(`.ct-verdict--${winner}`).count(), 1)
 assert.equal(await host.page.locator('.ct-flip').count(), 1)
 assert.equal(await host.page.locator('.ct-nightlog li').count(), 6)
 assert.equal(await host.page.locator('.ct-nightlog li.is-theft').count(), 1)
+const spilled = await host.page.evaluate(() => [...document.querySelectorAll('.ct-role, .ct-table li, .ct-verdict h2')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.innerText))
+assert.deepEqual(spilled, [], 'the role names fit at phone width')
 await sleep(3600)                                      // card turned, cheese carried off
 await shot(aSleepy, '10-result-390', true)
 await shot(thief, '10-result-thief-390', true)

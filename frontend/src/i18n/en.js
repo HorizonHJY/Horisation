@@ -4013,7 +4013,8 @@ const en = {
         "eyesShut": "Keep your eyes shut",
         "thiefOnly": "Only the thief is awake now",
         "nothingToDo": "Nothing to choose. Wait for the call",
-        "tapN": "{n} more to choose"
+        "chosen": "{n} of {of} chosen",
+        "confirm": "Confirm accomplice"
       },
       "discuss": {
         "title": "Morning. Talk it over",

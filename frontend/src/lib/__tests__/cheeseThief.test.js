@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pollMs, sceneFor, stepAt, cueFor, fmtSetting, lookOf, iWon, tapKey } from '../cheeseThief.js'
+import { pollMs, sceneFor, stepAt, cueFor, fmtSetting, lookOf, iWon, tapKey, toggleChoice } from '../cheeseThief.js'
 import {
   betterSample, cleanCode, clockSample, fmtClock, nameOf, phaseProgress, secondsLeft, sharePath, stepValue,
 } from '../partyRoom.js'
@@ -123,4 +123,13 @@ test('tap key changes with the hour and the round', () => {
   const room = { code: 'K', round: 1, phase: { name: 'night', hour: 2 } }
   assert.notEqual(tapKey(room), tapKey({ ...room, phase: { name: 'night', hour: 3 } }))
   assert.notEqual(tapKey(room), tapKey({ ...room, round: 2 }))
+})
+
+test('the thief can change the choice until it is confirmed', () => {
+  assert.deepEqual(toggleChoice([], 'a', 1), ['a'])
+  assert.deepEqual(toggleChoice(['a'], 'a', 1), [])            // tapped again: let go
+  assert.deepEqual(toggleChoice(['a'], 'b', 1), ['b'])         // one to pick: the new one takes its place
+  assert.deepEqual(toggleChoice(['a'], 'b', 2), ['a', 'b'])
+  assert.deepEqual(toggleChoice(['a', 'b'], 'c', 2), ['b', 'c'])
+  assert.deepEqual(toggleChoice(['a', 'b'], 'a', 2), ['b'])
 })

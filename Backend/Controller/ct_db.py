@@ -325,7 +325,8 @@ def night_tap(code: str, username: str, hour, target, now=None):
 
 def pick(code: str, username: str, targets, now=None):
     """The accomplice step. Only the thief's choice counts, and only when
-    there is a choice to make; the first valid one stands."""
+    there is a choice to make. The phone sends it once confirmed (or when the
+    time to act runs out on a full choice), so the first valid one stands."""
     code = (code or '').upper()
     now = _now(now)
     with Session() as s:

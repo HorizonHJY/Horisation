@@ -5,7 +5,7 @@ import KitchenScene from '../components/cheese/KitchenScene'
 import { ACCESSORIES, CheeseMark, Die, MouseHead, RoleMark } from '../components/cheese/MouseArt'
 import { api } from '../api'
 import { useI18n } from '../i18n'
-import { SETTING_KEYS, cueFor, fmtSetting, iWon, lookOf, pollMs, sceneFor, stepAt, tapKey } from '../lib/cheeseThief'
+import { SETTING_KEYS, cueFor, fmtSetting, iWon, lookOf, pollMs, sceneFor, stepAt, tapKey, toggleChoice } from '../lib/cheeseThief'
 import { fmtClock, nameOf } from '../lib/partyRoom'
 import usePartyRoom from '../lib/usePartyRoom'
 import * as sound from '../lib/cheeseSound'
@@ -96,15 +96,15 @@ export default function CheeseThief() {
     if (d.ok && d.peek) setTap(prev => (prev.key === key ? { ...prev, targets: [d.peek.target], peek: d.peek } : prev))
   }
   const taps = mine?.choose || 0
-  const pickTap = async (target) => {
-    if (!taps || cur.sent || cur.targets.includes(target) || mine?.picked) return
+  const pickTap = (target) => {
     if (!mine.candidates.includes(target)) return setToast(tx('pick.onlyMarked'))
-    const targets = [...cur.targets, target]
-    const full = targets.length >= taps
-    setTap({ key, targets, sent: full, peek: null })
-    if (!full) return
-    const d = await api.post(`/api/cheese-thief/rooms/${roomCode}/pick`, { targets })
-    if (!d.ok) { setTap(EMPTY_TAP); fail(d, 'tapFailed') }
+    setTap({ ...EMPTY_TAP, key, targets: toggleChoice(cur.targets, target, taps) })
+  }
+  const pickReady = taps > 0 && cur.targets.length === taps && !cur.sent && !mine?.picked
+  const confirmPick = async () => {
+    setTap({ ...cur, sent: true })
+    const d = await api.post(`/api/cheese-thief/rooms/${roomCode}/pick`, { targets: cur.targets })
+    if (!d.ok) { setTap(cur); fail(d, 'tapFailed') }
   }
   const castVote = () => ballot && send('vote', { target: ballot }, 'voteFailed')
   useEffect(() => { setBallot(null) }, [room?.round, phaseName])
@@ -112,6 +112,9 @@ export default function CheeseThief() {
   // ── the host's phone leads the night ──
   const step = stepAt(phase, offset, now)
   const cue = room?.status === 'playing' ? cueFor(phase, step) : null
+  // Time is up with everyone chosen and nothing confirmed: that choice counts.
+  const pickOver = phaseName === 'pick' && step === 'close' && cur.targets.length === taps
+  useEffect(() => { if (pickOver && pickReady) confirmPick() }, [pickOver])   // once: a failed send is theirs to retry
   useEffect(() => {
     if (!isHost || room?.status !== 'playing') return
     const mark = `${roomCode}:${room.round}:${phaseName}:${cue || ''}`
@@ -218,7 +221,7 @@ export default function CheeseThief() {
   // ── the board: night hours and the accomplice step ──
   // Same tiles, same places, same look for everyone. Only someone with a
   // choice to make (`onTap`) can press one; nothing shows which phone that is.
-  const board = ({ asleep = false, line1, line2, marks = {}, picked = [], locked, onTap, foot }) => (
+  const board = ({ asleep = false, line1, line2, marks = {}, picked = [], locked, onTap, foot, button }) => (
     <div className="ct-board">
       <p className="ct-cue" aria-live="polite">{cue ? tx(`say.${cue}`) : tx('say.quiet')}</p>
       <div className="ct-board__note">
@@ -242,6 +245,7 @@ export default function CheeseThief() {
         })}
       </div>
       <p className="ct-board__foot">{foot}</p>
+      {button}
     </div>
   )
 
@@ -266,8 +270,16 @@ export default function CheeseThief() {
 
   const pickBoard = () => {
     const m = mine || { choose: 0, candidates: [] }
+    // On every phone, and it never changes its look: a button only the thief
+    // had, or one that lit up when ready, would point at the thief.
+    const button = (
+      <button type="button" className="pt-btn pt-btn--primary pt-btn--big ct-board__confirm"
+              aria-disabled={!pickReady} tabIndex={pickReady ? 0 : -1} onClick={() => pickReady && confirmPick()}>
+        {tx('pick.confirm')}
+      </button>
+    )
     if (!m.choose && !m.witnesses) {
-      return board({ asleep: true, line1: tx('pick.eyesShut'), line2: tx('pick.thiefOnly'), foot: tx('night.noTap') })
+      return board({ asleep: true, line1: tx('pick.eyesShut'), line2: tx('pick.thiefOnly'), foot: tx('night.noTap'), button })
     }
     const picked = m.picked || cur.targets
     const locked = Boolean(m.picked) || cur.sent
@@ -275,13 +287,13 @@ export default function CheeseThief() {
     if (!m.choose) {
       m.witnesses.forEach(u => { marks[u] = <CheeseMark size={15} /> })
       const line1 = m.witnesses.length ? tx('pick.oneWitness', { name: name(m.witnesses[0]) }) : tx('pick.noWitness')
-      return board({ line1, line2: tx('pick.nothingToDo'), marks, foot: tx('night.noTap') })
+      return board({ line1, line2: tx('pick.nothingToDo'), marks, foot: tx('night.noTap'), button })
     }
     if (room.config.n === 5) m.candidates.forEach(u => { marks[u] = <CheeseMark size={15} /> })
-    const foot = locked ? tx('pick.done') : tx('pick.tapN', { n: taps - picked.length, count: taps - picked.length })
+    const foot = locked ? tx('pick.done') : tx('pick.chosen', { n: picked.length, of: taps })
     return board({ line1: tx('pick.youChoose', { n: m.choose, count: m.choose }),
                    line2: room.config.n === 5 ? tx('pick.amongWitnesses') : tx('pick.anyone'),
-                   marks, picked, locked, onTap: pickTap, foot })
+                   marks, picked, locked, onTap: pickTap, foot, button })
   }
 
   // ── panels ──
