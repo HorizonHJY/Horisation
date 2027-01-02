@@ -6,14 +6,14 @@ import { stealBlock } from './HarvestAll'
 import PlotGrid from './PlotGrid'
 
 /* What a friend's farm has in place of your own, in the same scene: who it belongs
-   to, and land where a tap only tells. One button under it steals all that the
-   server allows, and nothing on the land says what can be taken. */
+   to, and land where a tap only tells. Two buttons under it steal and help as far as
+   the server allows, and nothing on the land says what can be taken. */
 
-/** Is there anything to take here, and if not, why. */
-export function stealState(farm, me) {
+/** Is there anything to take here, and if not, why; and is there a plot to help. */
+export function visitState(farm, me) {
   const thief = { ...me, steals_today: farm.steals_today, steal_cap: farm.steal_cap }
   const ready = farm.plots.some(plot => canSteal(plot, thief))
-  return { ready, block: stealBlock(thief, ready) }
+  return { ready, block: stealBlock(thief, ready), helpable: farm.plots.some(plot => plot.helpable) }
 }
 
 /** `farm` is null while it loads; `name` is my remark for the friend, if I wrote one. */
@@ -26,7 +26,7 @@ export function FriendHead({ farm, name, block, onHome }) {
   </>}</div>
 }
 
-export function FriendPlots({ farm, pits, now, busy }) {
+export function FriendPlots({ farm, pits, now, busy, effect }) {
   const [peek, setPeek] = useState(null)
   // An opened bubble closes on a tap anywhere else, or on Escape.
   useEffect(() => {
@@ -38,6 +38,6 @@ export function FriendPlots({ farm, pits, now, busy }) {
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', escape) }
   }, [peek])
   // The pits stand in the same two places on every farm; which are open comes from the friend's plots.
-  return <PlotGrid visitor plots={farm.plots} now={now} busy={busy} pits={pits} locked={Math.max(0, MAX_PLOTS - fieldPlots(farm.plots).length)}
+  return <PlotGrid visitor plots={farm.plots} now={now} busy={busy} effect={effect} pits={pits} locked={Math.max(0, MAX_PLOTS - fieldPlots(farm.plots).length)}
     peekSlot={peek} onOpen={slot => setPeek(prev => prev === slot ? null : slot)} />
 }

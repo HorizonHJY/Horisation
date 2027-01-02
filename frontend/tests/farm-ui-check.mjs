@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import en from '../src/i18n/en.js'
 import zh from '../src/i18n/zh.js'
+import { translate } from '../src/i18n/dict.js'
 import { ensureServer, launchBrowser, loadPlaywright, mockApi, quietInit } from './smoke-lib.mjs'
 
 if (!process.env.CHROME_PATH || /headless.shell/i.test(process.env.CHROME_PATH)) throw new Error('Set CHROME_PATH to full Chromium')
@@ -18,14 +19,14 @@ const FRIEND = 'hidden_friend_handle', NAMELESS = 'hidden_nameless_handle'
 const iso = offset => new Date(Date.now() + offset).toISOString()
 const plot = (slot, crop = null, state = 'empty', extra = {}) => ({ slot, crop, state, planted_at: iso(-3600000), ready_at: crop ? iso(state === 'ripe' ? -3600000 : 3600000) : null, wither_at: crop ? iso(170000000) : null, yield_total: 10, yield_left: 10, crop_seq: 1, fertilizer_used: 0, protected_until: iso(-1800000), ...extra })
 const SOILS = [[0,0,100],[2500,1,100],[8000,2,90],[25000,3,80]].map(([price,bonus,hours_pct])=>({price,bonus,hours_pct}))
-const cropRows = [
-  ['carrot','veg',1,0,0,null], ['wheat','grain',2,2,50,null], ['soybean','oil',4,10,150,null], ['corn','grain',8,20,400,null],
-  ['rapeseed','oil',12,30,800,null], ['sunflower','cash',16,40,1500,null], ['cotton','cash',24,60,3000,null],
-  ['strawberry','fruit',3,4,null,2], ['watermelon','fruit',6,15,null,3], ['grape','fruit',10,25,null,4], ['mango','fruit',20,50,null,5], ['durian','fruit',48,500,null,6],
+const cropRows = [ // farm_config.py
+  ['carrot','veg',1,0,0,null], ['wheat','grain',2,1,50,null], ['soybean','oil',4,10,150,null], ['corn','grain',8,26,400,null],
+  ['rapeseed','oil',12,28,800,null], ['sunflower','cash',16,36,1500,null], ['cotton','cash',24,62,3000,null],
+  ['strawberry','fruit',3,5,null,2], ['watermelon','fruit',6,17,null,3], ['grape','fruit',10,30,null,4], ['mango','fruit',20,50,null,5], ['durian','fruit',48,500,null,6],
 ]
 async function setup(context, lang, tutorial = false, role = 'horizon') {
   await mockApi(context, { user: { username: 'hidden_owner', display_name: 'Reader', role, lang } })
-  const crops = cropRows.map(([slug,category,hours,seed,unlock_price,unlock_level], i) => ({ slug, category, hours, seed, unlock_price, unlock_level, yield: 10, base_price: i+1, today_price: i+1, is_hot: slug === 'wheat', unlocked: slug !== 'rapeseed', planted_now: ['carrot','sunflower','durian'].includes(slug) ? 1 : 0, limit: null, tree: ['mango','durian'].includes(slug) }))
+  const crops = cropRows.map(([slug,category,hours,seed,unlock_price,unlock_level], i) => ({ slug, category, hours, seed, unlock_price, unlock_level, yield: slug === 'carrot' ? 7 : 10, base_price: i+1, today_price: i+1, is_hot: slug === 'wheat', unlocked: slug !== 'rapeseed', planted_now: ['carrot','sunflower','durian'].includes(slug) ? 1 : 0, limit: null, tree: ['mango','durian'].includes(slug) }))
   const me = { plots: [plot(0), plot(1,'wheat','growing', { ready_at: iso(2300) }), plot(2,'carrot','ripe'), plot(3,'sunflower','ripe',{ protected_until: iso(1800000) }), plot(4,'durian','ripe',{ wither_at:null, durian:{ fruits_taken:2, next_fruit_at:iso(-3600000), cycle_ready:true } }), plot(5,'soybean','growing')], coins:5000, level:6, soils:SOILS, warehouse_count:23, warehouse_cap:200, unlocked:crops.filter(c=>c.unlocked).map(c=>c.slug), free_seeds:{durian:0}, items:{fertilizer:2}, steals_today:0, steal_cap:10, today:'2026-12-19' }
   let stock = [{crop:'carrot',quantity:10,today_price:1,is_hot:false},{crop:'wheat',quantity:8,today_price:2,is_hot:true},{crop:'grape',quantity:5,today_price:10,is_hot:false}]
   if (tutorial) {
@@ -33,9 +34,11 @@ async function setup(context, lang, tutorial = false, role = 'horizon') {
     stock = []
     crops.forEach(c=>{ c.planted_now=0; c.unlocked=c.slug==='carrot' })
   }
-  const visitor = { owner:{username:FRIEND,display_name:'Friend Name'}, plots: [plot(0,'carrot','ripe',{stealable:true,stolen_by_me:false,yield_left:987654,yield_total:987654}),plot(1,'wheat','ripe',{stealable:false,stolen_by_me:false,protected_until:iso(1800000)}),plot(2,'corn','ripe',{stealable:false,stolen_by_me:true}),plot(3),plot(4,'durian','ripe',{stealable:true,wither_at:null,durian:{fruits_taken:1,next_fruit_at:iso(-3600000),cycle_ready:true}}),plot(5,'soybean','growing')], steals_today:0,steal_cap:10 }
+  const visitor = { owner:{username:FRIEND,display_name:'Friend Name'}, plots: [plot(0,'carrot','ripe',{stealable:true,stolen_by_me:false,yield_left:987654,yield_total:987654}),plot(1,'wheat','ripe',{stealable:false,stolen_by_me:false,protected_until:iso(1800000)}),plot(2,'corn','ripe',{stealable:false,stolen_by_me:true}),plot(3),plot(4,'durian','ripe',{stealable:true,wither_at:null,durian:{fruits_taken:1,next_fruit_at:iso(-3600000),cycle_ready:true}}),plot(5,'soybean','growing',{helpable:true})], steals_today:0,steal_cap:10 }
   const requests = [], expectedFailures = new Set()
-  let logEvents = [{id:1,actor:FRIEND,actor_display:'Friend Name',kind:'steal',slot:2,crop:'carrot',amount:1,created_at:iso(-3600000)},{id:2,actor:NAMELESS,actor_display:null,kind:'steal',slot:0,crop:'wheat',amount:1,created_at:iso(-7200000)},{id:3,actor:'hidden_owner',kind:'market_click',created_at:iso(-500000)}]
+  let logEvents = [{id:3,day:me.today,actor:FRIEND,actor_display:'Friend Name',kind:'steal',amount:5,crops:[{crop:'carrot',n:3},{crop:'wheat',n:2}],created_at:iso(-3600000)},{id:2,day:me.today,actor:NAMELESS,actor_display:null,kind:'help',amount:4,crops:[],created_at:iso(-7200000)},{id:1,day:'2026-12-18',actor:FRIEND,actor_display:'Friend Name',kind:'steal',amount:1,crops:[{crop:'corn',n:1}],created_at:iso(-90000000)}]
+  if (tutorial) logEvents = []
+  else logEvents.push({id:0,day:'2026-12-17',actor:'hidden_owner',kind:'market_click',amount:0,crops:[],created_at:iso(-180000000)})
   let failHarvest = false, ready = false, denied = false, failPlant = !tutorial, failSell = true, tutorialReady = false, failPrices = false
   await context.route('**/api/farm/**', async route => {
     const req = route.request(), endpoint = new URL(req.url()).pathname.slice('/api/farm/'.length), body = req.postData() ? req.postDataJSON() : null
@@ -53,7 +56,7 @@ async function setup(context, lang, tutorial = false, role = 'horizon') {
       if (endpoint === 'friends') return reply({friends:[{username:FRIEND,display_name:'Friend Name',steal_count:1},{username:NAMELESS,display_name:null,steal_count:0}]})
       if (endpoint.startsWith('u/') && denied) return reply({ok:false,code:'FARM_NOT_VISIBLE'},404)
       if (endpoint.startsWith('u/')) return reply({...visitor,owner:endpoint.endsWith(NAMELESS)?{username:NAMELESS,display_name:''}:visitor.owner})
-      if (endpoint === 'log') return reply({events:logEvents})
+      if (endpoint === 'log') return reply({today:me.today,events:logEvents.filter(e=>e.id>=Number(new URL(req.url()).searchParams.get('since')||0)+(new URL(req.url()).searchParams.has('since')?1:0))})
     }
     await new Promise(r=>setTimeout(r,160))
     if (endpoint === 'plant' && failPlant) { failPlant=false; return reply({ok:false,code:'PIT_WRONG_CROP'},400) }
@@ -82,6 +85,11 @@ async function setup(context, lang, tutorial = false, role = 'horizon') {
       visitor.plots.forEach(p=>{if(p.stealable){p.stealable=false;p.stolen_by_me=true}});visitor.steals_today+=stolen.length;me.steals_today=visitor.steals_today;me.warehouse_count+=stolen.length
       return reply({stolen,skipped:[{slot:1,code:'PROTECTED'},{slot:2,code:'ALREADY_STOLEN'}],gained:stolen.length,steals_today:me.steals_today,warehouse_count:me.warehouse_count,farm_xp_awarded:false,xp_delta:0})
     }
+    if (endpoint === 'help') {
+      const helped=visitor.plots.filter(p=>p.helpable).map(p=>p.slot)
+      visitor.plots.forEach(p=>{p.helpable=false})
+      return reply({helped,percent:6})
+    }
     if (endpoint === 'sell' && failSell) { failSell=false; return reply({ok:false,code:'NOT_ENOUGH_STOCK',params:{crop:'carrot',have:0}},400) }
     if (endpoint === 'sell') { const coins=stock.reduce((sum,i)=>sum+i.quantity*i.today_price,0);stock=[];me.warehouse_count=0;me.coins+=coins;return reply({...me,coins_gained:coins,sold:body.items}) }
     if (endpoint === 'use_item') { me.items.fertilizer--;me.plots[body.slot].fertilizer_used=1;return reply({...me,new_ready_at:me.plots[body.slot].ready_at}) }
@@ -94,7 +102,7 @@ async function setup(context, lang, tutorial = false, role = 'horizon') {
     }
     throw new Error(`Unhandled farm mock: ${req.method()} ${endpoint}`)
   })
-  return {requests,expectedFailures,failPrices:()=>{failPrices=true},setPricesDay:day=>{me.today=day},setTutorialReady:()=>{tutorialReady=true},deny:()=>{denied=true},restock:()=>{Object.assign(visitor.plots[4],{stealable:true,stolen_by_me:false})},setReady:()=>{ready=true},failHarvest:()=>{failHarvest=true},setCoins:n=>{me.coins=n},noPlantFailure:()=>{failPlant=false},unlockAll:()=>{crops.forEach(c=>{c.unlocked=true});me.unlocked=crops.map(c=>c.slug)},setPlot:(slot,value)=>{me.plots[slot]=value},addTheft:()=>{logEvents=[{id:9,actor:FRIEND,actor_display:'Friend Name',kind:'steal',slot:5,crop:'soybean',amount:1,created_at:iso(0)},...logEvents]},setPits:()=>{me.tree_pits=[{slot:12,level:5,crops:['mango'],unlocked:true},{slot:13,level:6,crops:['durian'],unlocked:false}];me.plots=me.plots.filter(p=>p.slot<12).map(p=>p.crop==='durian'?plot(p.slot):p).concat({...plot(12),kind:'tree'})},setTwelve:()=>{while(me.plots.length<12)me.plots.push(plot(me.plots.length));me.plots[11]=plot(11,null,'withered_cleared')}}
+  return {requests,expectedFailures,failPrices:()=>{failPrices=true},setPricesDay:day=>{me.today=day},setTutorialReady:()=>{tutorialReady=true},deny:()=>{denied=true},restock:()=>{Object.assign(visitor.plots[4],{stealable:true,stolen_by_me:false})},setReady:()=>{ready=true},failHarvest:()=>{failHarvest=true},setCoins:n=>{me.coins=n},noPlantFailure:()=>{failPlant=false},unlockAll:()=>{crops.forEach(c=>{c.unlocked=true});me.unlocked=crops.map(c=>c.slug)},setPlot:(slot,value)=>{me.plots[slot]=value},addTheft:()=>{logEvents=[{id:9,day:me.today,actor:FRIEND,actor_display:'Friend Name',kind:'steal',amount:1,crops:[{crop:'soybean',n:1}],created_at:iso(0)},...logEvents]},setPits:()=>{me.tree_pits=[{slot:12,level:5,crops:['mango'],unlocked:true},{slot:13,level:6,crops:['durian'],unlocked:false}];me.plots=me.plots.filter(p=>p.slot<12).map(p=>p.crop==='durian'?plot(p.slot):p).concat({...plot(12),kind:'tree'})},setTwelve:()=>{while(me.plots.length<12)me.plots.push(plot(me.plots.length));me.plots[11]=plot(11,null,'withered_cleared')}}
 }
 async function layout(page,label) {
   // Measure settled colors after shared button enable/disable transitions.
@@ -180,7 +188,7 @@ async function assertWallet(page, label) {
   assert.equal(snapshot.split(label).length, 2, `Actual balance appears once in accessibility tree: ${snapshot}`)
 }
 async function run(lang,width,theme) {
-  const tag=`${lang}-${width}-${theme}`,D=lang==='zh'?zh:en,T=D.farm
+  const tag=`${lang}-${width}-${theme}`,D=lang==='zh'?zh:en,T=D.farm,t=(key,vars)=>translate(lang,key,vars)
   const context=await browser.newContext({viewport:{width,height:width===390?844:1000},reducedMotion:'reduce'})
   try {
     const mock=await setup(context,lang)
@@ -200,16 +208,16 @@ async function run(lang,width,theme) {
     assert.equal(await page.locator('.farm-eyebrow').count(),0,'the tagline is gone')
     // One field: beds touch their neighbours, and the backdrop is a drawing with a barn and a fence.
     assert.deepEqual(await page.evaluate(()=>{const r=n=>document.querySelector(`.farm-land[data-slot="${n}"]`).getBoundingClientRect();const a=r(0),b=r(1);return [Math.abs(b.left-a.left-a.width/2)<1&&Math.abs(b.top-a.top-a.height/2)<1,!!document.querySelector('.farm-backdrop .farm-fence-art')]}),[true,true],`${tag}: tiles sit edge to edge on the isometric grid and the backdrop is drawn`)
-    if(width===390) assert.ok((await page.locator('.farm-land[data-slot="0"]').boundingBox()).y<=(lang==='zh'?360:384),`${tag}: the field starts in the upper half of a phone screen`)
+    if(width===390){const top=(await page.locator('.farm-land[data-slot="0"]').boundingBox()).y;assert.ok(top<=(lang==='zh'?360:384),`${tag}: the field starts in the upper half of a phone screen, not at ${top}`)}
     assert.equal(await page.locator('.farm-grid').evaluate(e=>getComputedStyle(e).getPropertyValue('--cols').trim()),width===390?'3':'4')
     // Tiles keep their diamond (--tilt) without aspect-ratio (Safari 14).
     assert.deepEqual(await page.locator('.farm-land').first().evaluate(el=>{el.style.aspectRatio='auto';const r=el.getBoundingClientRect();el.style.aspectRatio='';return Math.abs(r.width*getComputedStyle(el).getPropertyValue('--tilt')-r.height)<1&&r.height>=44}),true,`${tag}: plot keeps its height without aspect-ratio`)
     assert.deepEqual((await page.locator('.farm-land .farm-plot-tap').allInnerTexts()).filter(text=>text.trim()),[],`${tag}: plots show no text at rest`)
     assert.equal(await page.locator('.farm-land[data-slot="2"] .farm-plot-tap').getAttribute('aria-label'),[T.plot.replace('{n}','3'),T.crop.carrot,T.state.ripe].join(' · '))
     assert.equal(await page.locator('.farm-land[data-slot="5"] .farm-plot-tap').getAttribute('aria-label'),[T.plot.replace('{n}','6'),T.crop.soybean,T.stage.growing].join(' · '))
-    // Thefts newer than the stored watermark surface once, by display name only.
-    await page.locator('.farm-bubble').first().waitFor()
-    assert.deepEqual(await page.locator('.farm-bubble').allInnerTexts(),[T.stolenBubble.replace('{name}',D.common.member).replace('{n}','1'),T.stolenBubble.replace('{name}','Friend Name').replace('{n}','1')])
+    // What friends did since the stored mark is told once, in one notice, by display name only.
+    const told=[t('farm.news.steal',{who:'Friend Name',count:6}),t('farm.news.help',{who:D.common.member,count:4})].join(' · ')
+    await page.waitForFunction(text=>document.querySelector('.farm-notice').textContent===text,told)
     assert.equal(await page.evaluate(()=>localStorage.getItem('farm.stolenSeen.v1:hidden_owner')),'3')
     const sound = page.locator('.farm-sound')
     assert.equal(await sound.getAttribute('aria-pressed'),'true','sound is on by default')
@@ -395,11 +403,12 @@ async function run(lang,width,theme) {
     await layout(page,tag+'-friends');await shot('friends')
     await row.first().click();await drawer.waitFor({state:'detached'})
     await page.locator('.farm-land[data-slot]').first().waitFor()
-    // The friend's farm is the owner's own field: same scene and land, one button, nothing on the plots.
-    const stealAll=page.locator('[data-steal-all]')
+    // The friend's farm is the owner's own field: same scene and land, two buttons, nothing on the plots.
+    const stealAll=page.locator('[data-steal-all]'),helpAll=page.locator('[data-help-all]')
     assert.equal(await page.locator('.farm-scene .farm-land[data-slot]').count(),6)
     assert.equal(await page.locator('.farm-grid button:not(.farm-plot-tap)').count(),0,'no button of its own on a plot')
     assert.equal((await stealAll.innerText()).trim(),T.stealAll.button)
+    assert.equal((await helpAll.innerText()).trim(),T.helpAll.button)
     const inView=await page.evaluate(()=>{const b=document.querySelector('[data-steal-all]').getBoundingClientRect(),d=document.querySelector('.glass-dock')?.getBoundingClientRect();return{bottom:b.bottom,limit:Math.min(innerHeight,d?.height?d.top:innerHeight)}})
     assert.ok(inView.bottom<=inView.limit,`${tag}: steal all is not covered ${JSON.stringify(inView)}`)
     await layout(page,tag+'-visitor');await shot('visitor')
@@ -415,10 +424,16 @@ async function run(lang,width,theme) {
     await page.waitForFunction(text=>document.querySelector('.farm-harvest-all-result')?.textContent.includes(text),took);await settled()
     assert.deepEqual(mock.requests.filter(r=>r.endpoint==='steal_all').map(r=>r.body),[{owner:FRIEND}],'one guarded request')
     assert.equal(await stealAll.isDisabled(),true)
-    const answer=await page.evaluate(()=>{const box=q=>document.querySelector(q)?.getBoundingClientRect(),r=box('.farm-harvest-all-result'),d=box('.glass-dock');return{top:r.top,bottom:r.bottom,scene:box('.farm-scene').bottom,limit:Math.min(innerHeight,d?.height?d.top:innerHeight)}})
+    const answer=await page.evaluate(()=>{const box=q=>document.querySelector(q)?.getBoundingClientRect(),r=box('.farm-harvest-all-result'),d=box('.glass-dock');return{top:r.top,bottom:r.bottom,scene:box('.farm-scene').bottom,limit:Math.min(innerHeight,d?.height?d.top:innerHeight),scrollY,page:document.documentElement.scrollHeight}})
     assert.ok(answer.top>=answer.scene&&answer.bottom<=answer.limit,`${tag}: the answer is off the land and in view ${JSON.stringify(answer)}`)
     assert.ok((await page.locator('#farm-steal-note').innerText()).includes(D.errors.NOTHING_TO_STEAL),'the note says why the button is off')
     await layout(page,tag+'-visitor-after');await shot('visitor-after')
+    // Helping is one request for the whole farm, and afterwards there is nothing left to press.
+    await helpAll.evaluate(b=>{b.click();b.click()})
+    await page.waitForFunction(text=>document.querySelector('.farm-harvest-all-result')?.textContent===text,t('farm.helpAll.done',{count:1,percent:6}));await settled()
+    assert.deepEqual(mock.requests.filter(r=>r.endpoint==='help').map(r=>r.body),[{owner:FRIEND}],'one guarded help request')
+    assert.equal(await helpAll.isDisabled(),true)
+    await layout(page,tag+'-visitor-helped');await shot('visitor-helped')
     mock.restock()
     await openDrawer();await row.last().click();await drawer.waitFor({state:'detached'})
     await page.locator('.farm-panel h2').filter({hasText:D.common.member}).waitFor()
@@ -429,7 +444,8 @@ async function run(lang,width,theme) {
     assert.equal(await page.locator('.farm-land[data-slot]').count(),0,'Revoked friend access clears cached plots')
     await tab('log')
     await page.locator('.farm-log li').first().waitFor()
-    assert.equal(await page.locator('.farm-log li').count(),3)
+    assert.equal(await page.locator('.farm-log li').count(),4,'one line per person, day and kind')
+    assert.ok((await page.locator('.farm-log li p').first().innerText()).includes(t('farm.harvestAll.item',{crop:T.crop.carrot,n:3})))
     assert.equal(await page.locator('.farm-log li').filter({hasText:T.logMarket}).count(),1,'legacy Market logs still render')
     await layout(page,tag+'-log');await shot('log')
     await tab('my')
@@ -449,8 +465,7 @@ async function run(lang,width,theme) {
     await page.evaluate(()=>window.__hzFakeSocket.receive('farm_stolen',{thief_display:'Friend Name',count:1}))
     await page.waitForFunction(()=>document.querySelectorAll('.farm-land:not(.farm-land--locked)').length===12)
     assert.equal(await page.locator('.farm-land--locked').count(),0)
-    await page.locator('.farm-land[data-slot="5"] .farm-bubble').waitFor()
-    assert.equal(await page.locator('.farm-bubble').count(),1,'only the new theft is announced')
+    await page.waitForFunction(text=>document.querySelector('.farm-notice').textContent===text,t('farm.news.steal',{who:'Friend Name',count:1}))
     await layout(page,tag+'-twelve');await shot('twelve')
     // Bottom-right plot, all twelve seeds: the ring moves inward instead of leaving the screen.
     await openPlot(page,11)
@@ -490,6 +505,7 @@ async function tutorialFlow(lang,width,theme) {
     const guide=step=>page.locator(`.farm-tutorial[data-step="${step}"]`)
     const settled=()=>page.waitForFunction(()=>document.querySelector('.farm-panel')?.getAttribute('aria-busy')==='false')
     await guide('plant').waitFor()
+    await page.waitForFunction(()=>localStorage.getItem('farm.stolenSeen.v1:hidden_owner')==='0') // an empty log still sets the mark, so the first visit is news
     assert.equal(await page.locator('.farm-tutorial-target').getAttribute('data-slot'),'0')
     assert.equal(await page.evaluate(()=>localStorage.getItem('farm.tutorial.v1')),'active')
     // The guide opens the first plot's menu itself, with the carrot marked and focused.
@@ -748,10 +764,10 @@ async function focusCase() {
       await page.screenshot({path:path.join(out,`focus-1440-${theme}-${phase}.png`)})
       if (theme==='light'&&phase==='day') {
         assert.ok((await farmMotion(page)).running.length>0)
-        await page.evaluate(()=>{const d=document.createElement('div');d.style.height='3000px';document.querySelector('.farm-page').after(d);scrollTo(0,2500)}); await page.waitForTimeout(300)
-        assert.deepEqual((await farmMotion(page)).running,[],'a scene out of view is paused')
-        await page.evaluate(()=>scrollTo(0,0)); await page.waitForTimeout(300)
-        assert.ok((await farmMotion(page)).running.length>0,'and moves again in view')
+        await page.evaluate(()=>{const d=document.createElement('div');d.style.height='3000px';document.querySelector('.farm-page').after(d);scrollTo(0,2500)})
+        await page.locator('.farm-scene[data-offscreen]').waitFor({state:'attached'}); assert.deepEqual((await farmMotion(page)).running,[],'a scene out of view is paused')
+        await page.evaluate(()=>scrollTo(0,0))
+        await page.locator('.farm-scene:not([data-offscreen])').waitFor(); assert.ok((await farmMotion(page)).running.length>0,'and moves again in view')
       }
     } finally { await context.close() }
   }
@@ -865,6 +881,8 @@ async function soilCase() {
       await button.click();await page.waitForTimeout(600);await button.click();await button.waitFor({state:'detached'})
       assert.deepEqual(sent(),[{slot:1,soil:0},{slot:3,soil:1},{slot:3,soil:2}])
       assert.ok(await page.evaluate(()=>document.querySelector('.farm-menu').contains(document.activeElement)),'focus stays in the menu')
+      // While the answer is still being read back the menu stays open, whatever is pressed.
+      await page.locator('.farm-menu [data-tool="close"]:not([aria-disabled])').waitFor()
       await page.keyboard.press('Escape');await menu(page).waitFor({state:'detached'})
       assert.deepEqual(errors,[])
       console.log('PASS soil',lang,width,theme)

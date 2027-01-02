@@ -206,23 +206,28 @@ def harvest_all(owner, data):
     return jsonify(ok=True, **result, **_daily_xp(owner, result['today']))
 
 
+def _notify_owner(owner, actor, kind, role, result, did, **extra):
+    """After the commit: tell the owner what a friend did on their farm, by socket
+    or, when they are offline, by push. Takes the private keys out of `result`."""
+    log_id, now = result.pop('_log_id'), result.pop('_at')
+    # A notification failure must not turn an already committed write into a 500.
+    try:
+        if farm_db.should_notify(owner, actor, kind, now, log_id):
+            display = market_db.identities([actor]).get(actor, {}).get('display_name', 'Member')
+            event = {'steal': 'stolen', 'help': 'helped'}[kind]
+            socketio.emit(f'farm_{event}', {role: actor, f'{role}_display': display, **extra}, room=f'user_{owner}')
+            _push_if_offline(owner, {'title': 'Farm · Arch Bay', 'body': f'{display} {did} your farm.',
+                             'url': '/farm', 'tag': f'farm-{event}-{actor}'}, sender=actor)
+    except Exception:
+        current_app.logger.exception('Farm visit notification failed')
+
+
 def _finish_theft(thief, owner, result, slot, crop):
     """After the commit: daily XP, and one merged notice to the owner however many
     plots were taken from. `slot` and `crop` are those of the first one."""
-    log_id, now, day = result.pop('_log_id'), result.pop('_stolen_at'), result.pop('_day')
-    xp = _daily_xp(thief, day)
-    # A notification failure must not turn an already committed theft into a 500.
-    try:
-        if farm_db.should_notify_stolen(owner, thief, now, log_id):
-            identity = market_db.identities([thief]).get(thief, {})
-            display, count = identity.get('display_name', 'Member'), result['gained']
-            socketio.emit('farm_stolen', {'thief': thief, 'thief_display': display, 'count': count,
-                          'slot': slot, 'crop': crop}, room=f'user_{owner}')
-            taken = 'one crop' if count == 1 else f'{count} crops'
-            _push_if_offline(owner, {'title': 'Farm · Arch Bay', 'body': f'{display} took {taken} from your farm.',
-                             'url': '/farm', 'tag': f'farm-stolen-{thief}'}, sender=thief)
-    except Exception:
-        current_app.logger.exception('Farm stolen notification failed')
+    xp, count = _daily_xp(thief, result.pop('_day')), result['gained']
+    _notify_owner(owner, thief, 'steal', 'thief', result, f"took {'one crop' if count == 1 else f'{count} crops'} from",
+                  count=count, slot=slot, crop=crop)
     return jsonify(ok=True, **result, **xp)
 
 
@@ -246,6 +251,18 @@ def steal_all(thief, data):
     result = farm_db.steal_all(thief, owner)
     first = result['stolen'][0]
     return _finish_theft(thief, owner, result, first['slot'], first['crop'])
+
+
+@farm_bp.route('/help', methods=['POST'])
+@login_required
+@_horizon_only
+@_farm_write
+def help_grow(helper, data):
+    # Only the owner is read: the server decides which plots can be helped.
+    owner = data.get('owner')
+    result = farm_db.help_grow(helper, owner)
+    _notify_owner(owner, helper, 'help', 'helper', result, 'fertilized the crops on', count=len(result['helped']))
+    return jsonify(ok=True, **result)
 
 
 @farm_bp.route('/use_item', methods=['POST'])
@@ -279,4 +296,4 @@ def friend_farm(username):
 @login_required
 @_horizon_only
 def log():
-    return jsonify(ok=True, **farm_db.list_log(request.current_user['username'], request.args.get('limit', 50)))
+    return jsonify(ok=True, **farm_db.list_log(request.current_user['username'], request.args.get('limit'), request.args.get('since')))

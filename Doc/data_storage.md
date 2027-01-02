@@ -136,6 +136,7 @@ All DateTime fields are naive UTC; `day` is Chicago YYYY-MM-DD.
 | `farm_items` | **owner VARCHAR(100), item_type VARCHAR(16)**; quantity INTEGER NOT NULL DEFAULT 0 | Composite PK |
 | `farm_crop_unlocks` | **owner VARCHAR(100), crop VARCHAR(16)**; source VARCHAR(8) NOT NULL; free_seeds INTEGER NOT NULL DEFAULT 0; unlocked_at DATETIME NOT NULL | Composite PK |
 | `farm_steals` | **id INTEGER AUTOINCREMENT**; thief, owner VARCHAR(100), slot, crop_seq INTEGER, crop VARCHAR(16), day VARCHAR(10), created_at DATETIME NOT NULL; amount INTEGER NOT NULL DEFAULT 1 | `uq_farm_steal(thief,owner,slot,crop_seq)` UNIQUE; `ix_farm_steals_thief_day(thief,day)` |
+| `farm_helps` | **owner VARCHAR(100), slot, crop_seq INTEGER, helper VARCHAR(100)**; created_at DATETIME NOT NULL. Added 2027-01-02; at most three per plot, older cycles deleted when the plot is helped again | Composite PK |
 | `farm_log` | **id INTEGER AUTOINCREMENT**; owner, actor VARCHAR(100), kind VARCHAR(16), created_at DATETIME NOT NULL; slot INTEGER NULL, crop VARCHAR(16) NULL; amount INTEGER NOT NULL DEFAULT 0 | `ix_farm_log_owner(owner,created_at)` |
 | `farm_daily_prices` | **day VARCHAR(10), crop VARCHAR(16)**; price INTEGER NOT NULL; is_hot INTEGER NOT NULL DEFAULT 0 | Composite PK |
 | `farm_purchases` | **owner VARCHAR(100), token VARCHAR(64)**; item VARCHAR(64), bought TEXT (JSON), cost INTEGER, created_at DATETIME NOT NULL. One row per completed purchase since 2026-12-25; never purged, since a deleted number could charge again | Composite PK |

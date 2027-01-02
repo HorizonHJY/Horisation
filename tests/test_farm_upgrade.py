@@ -43,7 +43,7 @@ def upgrades(owner='a'):
 
 def test_approved_soil_table():
     assert [(s['price'], cfg.CROPS['carrot']['yield'] + s['bonus'], s['hours_pct']) for s in cfg.SOILS] == [
-        (0, 10, 100), (2500, 11, 100), (8000, 12, 90), (25000, 13, 80)]
+        (0, 7, 100), (2500, 8, 100), (8000, 9, 90), (25000, 10, 80)]
     assert cfg.MAX_PLOTS * sum(s['price'] for s in cfg.SOILS) == 426000
 
 
@@ -139,7 +139,7 @@ def test_a_failure_after_the_debit_returns_the_coins(farm, monkeypatch):
     assert (coins(), plot().soil, upgrades()) == (2500, 0, [])
 
 
-def test_fertilizer_never_ripens_a_crop_before_it_was_planted(farm):
+def test_fertilizer_cuts_at_most_half_of_the_growing_time(farm):
     own_field(coins=100, soil={0: 3})
     with db._write_session() as s:
         s.get(db.FarmPlot, ('a', 0)).crop_seq = 1  # past the first carrot
@@ -148,7 +148,7 @@ def test_fertilizer_never_ripens_a_crop_before_it_was_planted(farm):
     assert plot().ready_at - plot().planted_at == timedelta(minutes=48)
     farm[1]['now'] += timedelta(minutes=10)
     db.use_fertilizer('a', 0)
-    assert plot().ready_at == plot().planted_at
+    assert plot().ready_at - plot().planted_at == timedelta(minutes=24)
     assert plot().wither_at - plot().ready_at == timedelta(hours=cfg.WITHER_HOURS)
 
 

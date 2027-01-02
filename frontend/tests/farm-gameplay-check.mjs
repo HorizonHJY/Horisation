@@ -20,9 +20,9 @@ const DAY = '2026-12-24'
 const iso = offset => new Date(Date.now() + offset).toISOString()
 const plot = (slot, crop = null, state = 'empty', extra = {}) => ({ slot, crop, state, planted_at: iso(-36e5), ready_at: crop ? iso(state === 'ripe' ? -36e5 : 36e5) : null, wither_at: crop ? iso(17e7) : null, yield_total: 10, yield_left: 10, crop_seq: 1, fertilizer_used: 0, protected_until: iso(-18e5), ...extra })
 const ROWS = [ // slug, category, hours, base price, seed, coin unlock, level (farm_config.py)
-  ['carrot', 'veg', 1, 1, 0, 0, null], ['wheat', 'grain', 2, 2, 2, 50, null], ['soybean', 'oil', 4, 6, 10, 150, null], ['corn', 'grain', 8, 12, 20, 400, null],
-  ['rapeseed', 'oil', 12, 19, 30, 800, null], ['sunflower', 'cash', 16, 26, 40, 1500, null], ['cotton', 'cash', 24, 40, 60, 3000, null],
-  ['strawberry', 'fruit', 3, 4, 4, null, 2], ['watermelon', 'fruit', 6, 9, 15, null, 3], ['grape', 'fruit', 10, 16, 25, null, 4], ['mango', 'fruit', 20, 33, 50, null, 5], ['durian', 'fruit', 48, 60, 500, null, 6],
+  ['carrot', 'veg', 1, 2, 0, 0, null], ['wheat', 'grain', 2, 3, 1, 50, null], ['soybean', 'oil', 4, 7, 10, 150, null], ['corn', 'grain', 8, 15, 26, 400, null],
+  ['rapeseed', 'oil', 12, 22, 28, 800, null], ['sunflower', 'cash', 16, 30, 36, 1500, null], ['cotton', 'cash', 24, 47, 62, 3000, null],
+  ['strawberry', 'fruit', 3, 5, 5, null, 2], ['watermelon', 'fruit', 6, 11, 17, null, 3], ['grape', 'fruit', 10, 19, 30, null, 4], ['mango', 'fruit', 20, 38, 50, null, 5], ['durian', 'fruit', 48, 60, 500, null, 6],
 ]
 const LEVELS = [[1, '新村民', 'New Villager', 0], [2, '老村民', 'Villager', 100], [3, '村民代表', 'Village Rep', 450], [4, '村委委员', 'Council Member', 1500], [5, '村支书', 'Village Elder', 4000], [6, '村长', 'Village Head', 30000]]
   .map(([level, name, name_en, xp]) => ({ level, name, name_en, xp, crops: ROWS.filter(r => r[6] === level).map(r => r[0]) }))
@@ -30,7 +30,7 @@ const SOURCES = [['daily_sign', 5, 1], ['listing', 10, 3], ['deal', 30, null], [
   .map(([kind, xp, per_day]) => ({ kind, xp, per_day })).concat({ kind: 'review_recv', xp: 10, per_day: null, by_rating: { 5: 10, 4: 5, 3: 2 } })
 const priceOn = (slug, back) => { // stable, with a hot-sale spike now and then
   const base = ROWS.find(r => r[0] === slug)[3], wave = Math.sin((back + base) * 12.9898) * 43758.5453
-  return Math.max(1, Math.round(base * ((back + base) % 12 === 5 ? 1.2 : .9 + (wave - Math.floor(wave)) * .2)))
+  return Math.max(1, Math.round(base * ((back + base) % 12 === 5 ? 1.5 : .9 + (wave - Math.floor(wave)) * .2)))
 }
 const history = (slug, days) => Array.from({ length: days }, (_, i) => {
   const back = days - 1 - i
@@ -41,7 +41,7 @@ async function setup(context, lang, { twelve = false } = {}) {
   await mockApi(context, { user: { username: 'hidden_owner', display_name: 'Reader', role: 'horizon', lang } })
   const state = { requests: [], failHistory: true, mode: 'partial' }
   const unlocked = ['carrot', 'wheat', 'strawberry']
-  const crops = ROWS.map(([slug, category, hours, base, seed, unlock_price, unlock_level]) => ({ slug, category, hours, seed, unlock_price, unlock_level, yield: 10, base_price: base, today_price: priceOn(slug, 0), is_hot: slug === 'wheat', unlocked: unlocked.includes(slug), planted_now: slug === 'carrot' ? 3 : 0, limit: slug === 'durian' ? 1 : 3 }))
+  const crops = ROWS.map(([slug, category, hours, base, seed, unlock_price, unlock_level]) => ({ slug, category, hours, seed, unlock_price, unlock_level, yield: slug === 'carrot' ? 7 : 10, base_price: base, today_price: priceOn(slug, 0), is_hot: slug === 'wheat', unlocked: unlocked.includes(slug), planted_now: slug === 'carrot' ? 3 : 0, limit: slug === 'durian' ? 1 : 3 }))
   const me = { plots: [plot(0, 'carrot', 'ripe'), plot(1, 'wheat', 'growing'), plot(2, 'strawberry', 'ripe', { yield_left: 8 }), plot(3, 'carrot', 'ripe'), plot(4), plot(5, 'wheat', 'growing', { ready_at: iso(-500) })],
     coins: 160, level: 2, warehouse_count: 180, warehouse_cap: 200, unlocked, free_seeds: { durian: 0 }, items: { fertilizer: 2 }, steals_today: 0, steal_cap: 10, today: DAY }
   if (twelve) while (me.plots.length < 12) me.plots.push(plot(me.plots.length, 'wheat', 'ripe'))
@@ -63,7 +63,7 @@ async function setup(context, lang, { twelve = false } = {}) {
     if (endpoint === 'warehouse') return reply({ items: [{ crop: 'wheat', quantity: me.warehouse_count - 12, today_price: 2, is_hot: true }, { crop: 'corn', quantity: 12, today_price: priceOn('corn', 0), is_hot: false }], total: me.warehouse_count, cap: 200 })
     if (endpoint === 'friends') return reply({ friends: [{ username: 'pal', display_name: 'Pal', steal_count: 1 }] })
     if (endpoint === 'u/pal') return reply({ owner: { username: 'pal', display_name: 'Pal' }, plots: [plot(0, 'carrot', 'ripe', { stealable: true, stolen_by_me: false }), ...[1, 2, 3, 4, 5].map(s => plot(s))], steals_today: 0, steal_cap: 10 })
-    if (endpoint === 'log') return reply({ events: [] })
+    if (endpoint === 'log') return reply({ today: DAY, events: [] })
     if (endpoint === 'harvest_all') {
       await new Promise(r => setTimeout(r, 250))
       const harvested = [], skipped = []
@@ -166,12 +166,12 @@ async function run(lang, width, theme) {
   assert.equal(await button.count(), 0, `${tag}: no ripe plot, no button`)
   await tab('my'); await page.locator('.friend-drawer-tab').click(); await page.locator('.friend-drawer li button').click()
   await page.locator('[data-steal-all]').waitFor()
-  // Phone, tablet and desktop: the friend's button is centred under the field.
+  // Phone, tablet and desktop: the friend's buttons are centred under the field.
   const was = page.viewportSize()
   for (const wide of [was, { width: 768, height: 1024 }, was]) {
     await page.setViewportSize(wide)
-    const off = await page.evaluate(() => { const mid = q => { const b = document.querySelector(q).getBoundingClientRect(); return b.left + b.width / 2 }; return Math.abs(mid('[data-steal-all]') - mid('.farm-scene')) })
-    assert.ok(off <= 12, `${tag}: steal all is ${off}px off centre at ${wide.width}`)
+    const off = await page.evaluate(() => { const mid = q => { const b = document.querySelector(q).getBoundingClientRect(); return b.left + b.width / 2 }; return Math.abs(mid('.farm-bar-buttons') - mid('.farm-scene')) })
+    assert.ok(off <= 12, `${tag}: the buttons are ${off}px off centre at ${wide.width}`)
   }
   assert.equal(await button.count(), 0, `${tag}: never on a friend's farm`)
 

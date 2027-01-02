@@ -16,8 +16,8 @@ function fakeAudio() {
   }
   return { Context, made }
 }
-test('four cues, all very short', () => {
-  assert.deepEqual(Object.keys(CUES).sort(), ['harvest', 'plant', 'sell', 'uproot'])
+test('five cues, all very short', () => {
+  assert.deepEqual(Object.keys(CUES).sort(), ['harvest', 'help', 'plant', 'sell', 'uproot'])
   for (const name of Object.keys(CUES)) assert.ok(cueLength(name) > 0 && cueLength(name) <= 0.3, name)
   assert.equal(cueLength('nope'), 0)
 })

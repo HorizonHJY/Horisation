@@ -93,7 +93,7 @@
 @media (max-width: 575px) {
   .farm-scene { --farm-band: 76px; margin-inline: -18px; padding: calc(var(--farm-band) + 12px) 13px 40px; border-radius: 20px; }
   .farm-ui > .radio-inputs { margin-top: 12px; }
-  .farm-notice { min-height: 24px; padding: 3px 0; }
+  .farm-notice { min-height: 24px; padding: 3px 0; font-size: .8rem; line-height: 18px; } /* a friends' summary fits one line, so the field stays where it is */
   .farm-ui .farm-plot-tap { padding: 12px 7px; }
   .farm-shop-rows, .farm-stock-grid { grid-template-columns: minmax(0, 1fr); }
   .farm-warehouse .farm-panel-heading { flex-wrap: wrap; }
@@ -189,10 +189,11 @@
 /* Keyboard focus only: a plot that gets focus back from the closed menu after a tap keeps quiet. Separate rule so a browser without :focus-visible keeps the hover one. */
 @media (hover: hover) { .farm-land:hover:not(.farm-land--active) .farm-plot-tip { display: grid; } }
 .farm-land:not(.farm-land--active) .farm-plot-tap:focus-visible ~ .farm-plot-tip { display: grid; }
-.farm-bubble { position: absolute; left: calc(var(--f) * 100%); bottom: 62%; transform: translateX(calc(var(--f) * -100%)); width: max-content; max-width: 150px; z-index: 3; padding: 5px 7px; border: 1px solid var(--border-medium); border-radius: 12px 12px 12px 3px; background: var(--bg-surface); color: var(--text-primary); font-size: .72rem; line-height: 1.3; text-align: center; overflow-wrap: anywhere; pointer-events: none; }
-.farm-sparks, .farm-dirt, .farm-confetti { position: absolute; inset: 0; pointer-events: none; }
-.farm-sparks i, .farm-dirt i, .farm-confetti i { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3px; border-radius: 50%; opacity: 0; background: var(--warning); }
+.farm-sparks, .farm-dirt, .farm-feed, .farm-confetti { position: absolute; inset: 0; pointer-events: none; }
+.farm-sparks i, .farm-dirt i, .farm-feed i, .farm-confetti i { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3px; border-radius: 50%; opacity: 0; background: var(--warning); }
 .farm-dirt i { background: var(--text-secondary); top: 78%; }
+/* A friend's fertilizer: grains fall on the plot, then the crop stretches. */
+.farm-feed i { width: 6px; height: 6px; background: #f4ead2; box-shadow: 0 0 0 1px rgb(90 64 38 / .45); }
 .farm-confetti i { top: 60%; border-radius: 2px; background: var(--accent-text); }
 .farm-confetti i:nth-child(3n) { background: var(--warning); }
 .farm-confetti i:nth-child(3n+1) { background: var(--success); }
@@ -249,6 +250,8 @@
 @keyframes farm-glint { from { opacity: .25; transform: scale(.5) rotate(0deg); } to { opacity: 1; transform: scale(1.1) rotate(25deg); } }
 @keyframes farm-grow { 0% { transform: scale(.78, .7); } 55% { transform: scale(1.08, 1.12); } 100% { transform: none; } }
 @keyframes farm-spark { 0% { opacity: 0; transform: none; } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(calc((var(--n) - 2) * 17px), calc(-34px - var(--n) * 5px)) scale(.4); } }
+@keyframes farm-feed { 0% { opacity: 0; transform: translate(calc((var(--n) - 3.5) * 9px), -46px); } 25% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(calc((var(--n) - 3.5) * 11px), 26px); } }
+@keyframes farm-stretch { 40% { transform: scale(.97, 1.07); } }
 @keyframes farm-dirt { 0% { opacity: 0; transform: none; } 20% { opacity: .9; } 100% { opacity: 0; transform: translate(calc((var(--n) - 2.5) * 15px), calc(-18px + var(--n) * 2px)); } }
 @keyframes farm-uproot { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-34px) rotate(24deg) scale(.8); } }
 @keyframes farm-fly { 0% { opacity: 0; transform: scale(.6); } 18% { opacity: 1; transform: translate(calc((var(--n) - 1.5) * 14px), -34px) scale(1.1); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.45); } }
@@ -299,13 +302,15 @@
   .farm-land.farm-land--grew .farm-tree, .farm-land.farm-land--fx-plant .farm-tree { animation: farm-grow .6s ease-out both; }
   .farm-land.farm-land--grew .farm-crop, .farm-land.farm-land--fx-plant .farm-crop, .farm-land--fx-plant .farm-seeds { animation: farm-grow .6s ease-out both; }
   .farm-sparks i { animation: farm-spark .6s ease-out calc(var(--n) * 40ms) both; }
+  .farm-feed i { animation: farm-feed .55s ease-in calc(var(--n) * 30ms) both; }
+  .farm-land.farm-land--fx-help[data-stage] .farm-crop { animation: farm-stretch .5s ease-out .5s both; }
   .farm-dirt i { animation: farm-dirt .5s ease-out calc(var(--n) * 25ms) both; }
   .farm-fx--uproot svg { animation: farm-uproot .55s ease-in both; }
   .farm-flight span { animation: farm-fly .85s cubic-bezier(.35, 0, .55, 1) calc(var(--n) * 75ms) both; }
   .farm-wallet .farm-bump, .farm-tabs--catch [data-tab="warehouse"] { animation: farm-bump .45s ease-out .8s; }
   .farm-pending svg { animation: farm-spin .9s linear infinite; }
   .farm-menu--placed .farm-menu-btn, .farm-menu--placed .farm-menu-centre { animation: farm-menu-pop .15s ease-out backwards; }
-  .farm-menu-caption, .farm-bubble, .farm-celebrate { animation: farm-fade .2s ease-out backwards; }
+  .farm-menu-caption, .farm-celebrate { animation: farm-fade .2s ease-out backwards; }
   .farm-confetti i { animation: farm-confetti .9s ease-out calc(var(--n) * 30ms) both; }
   .farm-ui .farm-menu-btn--guide { animation: farm-guide .7s ease-in-out infinite alternate; }
   .farm-page[data-paused] *, .farm-page[data-paused] *::before, .farm-scene[data-offscreen] * { animation-play-state: paused !important; }
@@ -314,7 +319,7 @@
 .farm-shoot, .farm-ripples ellipse { opacity: 0; }
 /* Reduced motion stills everything drawn by the farm, transitions included: this page, the harvest flight and the plot menu (both portalled to <body>). SVG is animated in CSS only, never with SMIL, so this one rule covers it, also when the setting changes while the page is open. */
 @media (prefers-reduced-motion: reduce) {
-  .farm-page *, .farm-page *::before, .farm-page *::after, .farm-flight *, .farm-menu-backdrop, .farm-menu-backdrop *, .farm-menu-backdrop *::before, .farm-menu-backdrop *::after { animation: none !important; transition: none !important; }
+  .farm-page, .farm-page *, .farm-page *::before, .farm-page *::after, .farm-flight *, .farm-menu-backdrop, .farm-menu-backdrop *, .farm-menu-backdrop *::before, .farm-menu-backdrop *::after { animation: none !important; transition: none !important; }
 }
 /* Desktop: the scene takes the height the rest of the page leaves (--scene-rest, measured in FarmScene; 358px until then), and the field takes what the sky leaves, so every plot is on one screen, also with a banner or the guide above it or a bar below it. */
 @media (min-width: 1024px) {

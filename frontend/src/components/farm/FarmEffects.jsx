@@ -8,6 +8,7 @@ export default function FarmEffects({ effect, plot = false }) {
   if (!effect || (!plot && !effect.text && !effect.xp)) return null
   return <div key={effect.id} className={`farm-fx farm-fx--${plot ? 'plot' : 'banner'} farm-fx--${effect.action}`} aria-hidden="true">
     {plot && effect.action === 'uproot' && effect.crop && <><CropArt crop={effect.crop} size={72} stage="growing" ground={false} /><span className="farm-dirt">{[0, 1, 2, 3, 4, 5].map(n => <i key={n} style={{ '--n': n }} />)}</span></>}
+    {plot && effect.action === 'help' && <span className="farm-feed">{[0, 1, 2, 3, 4, 5, 6, 7].map(n => <i key={n} style={{ '--n': n }} />)}</span>}
     {effect.action === 'sell' && <div className="farm-coin-burst">{[0, 1, 2, 3, 4].map(n => <Coins key={n} size={24} style={{ '--coin': n }} />)}</div>}
     {effect.text && <strong>{effect.text}</strong>}
     {!plot && effect.xp && <span className="farm-xp-banner"><Sparkles size={20} />{effect.xp}</span>}

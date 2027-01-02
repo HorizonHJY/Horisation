@@ -58,7 +58,7 @@ def test_plant_same_slot_consumes_one_seed_debit(farm):
     db.unlock_crop('a', 'wheat')
     results = race([lambda: db.plant('a', 0, 'wheat')] * 2)
     assert sorted(error or 'OK' for _, error in results) == ['OK', 'PLOT_NOT_EMPTY']
-    assert db.get_me('a')['coins'] == 48
+    assert db.get_me('a')['coins'] == 49
     with db.Session() as s:
         assert s.scalar(select(func.count()).select_from(db.FarmCoinLedger).where(db.FarmCoinLedger.kind == 'buy_seed')) == 1
 
@@ -108,7 +108,7 @@ def test_stolen_notification_decision_is_bound_to_exact_log_id(social):
     ripe(social, slots=(0, 1, 2))
     results = race([lambda slot=slot: db.steal('b', 'a', slot) for slot in range(3)])
     assert all(error is None for _, error in results)
-    decisions = [db.should_notify_stolen('a', 'b', result['_stolen_at'], result['_log_id']) for result, _ in results]
+    decisions = [db.should_notify('a', 'b', 'steal', result['_at'], result['_log_id']) for result, _ in results]
     assert sum(decisions) == 1
 
 
@@ -120,7 +120,7 @@ def test_parallel_steals_at_daily_cap_only_one_counts(social):
                 crop='carrot', day=social['day'], created_at=social['now']))
     results = race([lambda slot=slot: db.steal('b', 'a', slot) for slot in (0, 1)])
     assert sorted(error or 'OK' for _, error in results) == ['DAILY_LIMIT', 'OK']
-    assert db.get_me('b')['steals_today'] == 10 and db.get_me('b')['warehouse_count'] == 1
+    assert db.friend_farm('b', 'a')['steals_today'] == 10 and db.get_me('b')['warehouse_count'] == 1
     with db.Session() as s:
         assert s.scalar(select(func.sum(db.FarmPlot.yield_left)).where(db.FarmPlot.owner == 'a')) == 19
 

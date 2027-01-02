@@ -151,21 +151,15 @@ export function menuModel({ plot, me, crops = [], now = Date.now(), busy = false
   }
 }
 
-/** Newly reported thefts since `seenId`, one entry per plot for the bubbles. */
-export function stolenBubbles(events = [], seenId = 0, self = '') {
-  const fresh = events.filter(e => e.kind === 'steal' && e.id > seenId && e.actor !== self && Number.isInteger(e.slot))
-  const bySlot = new Map()
-  for (const event of [...fresh].sort((a, b) => a.id - b.id)) {
-    const entry = bySlot.get(event.slot) || { slot: event.slot, amount: 0, actors: new Set(), name: '' }
-    entry.amount += event.amount || 0
-    entry.actors.add(event.actor)
-    entry.name = event.actor_display?.trim() || ''
-    bySlot.set(event.slot, entry)
-  }
-  return {
-    maxId: events.reduce((max, e) => Math.max(max, e.id || 0), seenId),
-    bubbles: [...bySlot.values()].map(({ actors, ...rest }) => ({ ...rest, count: actors.size })),
-  }
+/** What friends did while I was away, one short sentence per kind; the log itself names everyone and every crop. */
+export function newsLines(events = [], t) {
+  return ['steal', 'help'].flatMap(kind => {
+    const mine = events.filter(e => e.kind === kind)
+    if (!mine.length) return []
+    const people = new Set(mine.map(e => e.actor)).size
+    const count = mine.reduce((sum, e) => sum + e.amount, 0)
+    return [t(`farm.news.${kind}`, { who: people > 1 ? t('farm.news.many', { n: people }) : mine[0].actor_display?.trim() || t('common.member'), count })]
+  })
 }
 
 /** One plotDetails line as text; `t` is the i18n function. */

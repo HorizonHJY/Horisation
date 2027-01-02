@@ -2,7 +2,7 @@
 
 /* ── The bar under the field: harvest all, its result, the fertilizer note ── */
 .farm-harvest-all { display: grid; justify-items: center; gap: 10px; }
-.farm-harvest-all > button { margin-top: 12px; }
+.farm-bar-buttons { display: flex; justify-content: center; gap: 12px; max-width: 100%; margin-top: 12px; }
 .farm-harvest-all-result { display: flex; align-items: center; gap: 12px; max-width: 100%; padding: 8px 14px; border: 1px solid var(--border-medium); border-radius: 12px; background: var(--bg-surface); color: var(--text-primary); font-size: .9rem; line-height: 1.45; overflow-wrap: anywhere; }
 .farm-ui .farm-harvest-all-result p { margin: 0; }
 .farm-harvest-all-result button { flex-shrink: 0; }
@@ -14,7 +14,7 @@
 @media (min-width: 1024px) {
   .farm-bar { display: grid; grid-template-columns: minmax(150px, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; min-height: 66px; margin-top: 8px; }
   .farm-bar .farm-harvest-all { grid-column: 2; grid-row: 1; display: flex; align-items: center; }
-  .farm-bar .farm-harvest-all > button { margin-top: 0; }
+  .farm-bar-buttons { margin-top: 0; }
   .farm-bar .farm-scene-note { grid-column: 1; grid-row: 1; margin: 0; }
 }
 /* A short window: spare space above the title and below the bar goes to the field, or twelve plots get too small to tap. */
@@ -34,21 +34,21 @@
 @keyframes farm-visit-wait { from { opacity: 0; } }
 .farm-land--peek .farm-ring { opacity: 1; }
 .farm-land.farm-land--peek .farm-plot-tip { display: grid; }
-/* Desktop: the button keeps the middle and its answer takes the right, so neither moves the other. */
+/* Desktop: the buttons keep the middle and their answer takes the right, so neither moves the other. */
 @media (min-width: 1024px) {
   .farm-bar--visit .farm-harvest-all { display: contents; }
-  .farm-bar--visit .farm-harvest-all > button { grid-column: 2; }
-  .farm-bar--visit .farm-harvest-all > div { grid-column: 3; justify-self: start; }
+  .farm-bar--visit .farm-bar-buttons { grid-column: 2; }
+  .farm-bar--visit .farm-bar-buttons + div { grid-column: 3; justify-self: start; }
 }
-/* On a small screen the button can start below the fold or under the phone's bottom dock (GlassDock,
-   64px + 8px), so it alone stays in view. Its answer is in the flow below: nothing else covers the land. */
+/* On a small screen the buttons can start below the fold or under the phone's bottom dock (GlassDock,
+   64px + 8px), so they alone stay in view. Their answer is in the flow below: nothing else covers the land. */
 @media (max-width: 1023px) {
   .farm-bar--visit, .farm-bar--visit .farm-harvest-all { display: contents; }
-  .farm-ui .farm-bar--visit .farm-harvest-all > .farm-sell-all { position: sticky; z-index: 2; bottom: 16px; display: flex; width: fit-content; margin: 12px auto 0; }
-  .farm-bar--visit .farm-harvest-all > div { width: fit-content; margin: 10px auto 0; }
+  .farm-bar--visit .farm-bar-buttons { position: sticky; z-index: 2; bottom: 16px; width: fit-content; margin: 12px auto 0; }
+  .farm-bar--visit .farm-bar-buttons + div { width: fit-content; margin: 12px auto 0; }
 }
 @media (max-width: 767px) {
-  .farm-ui .farm-bar--visit .farm-harvest-all > .farm-sell-all { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
+  .farm-bar--visit .farm-bar-buttons { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
   /* Clears the dock, plus the second line the note may gain once the farm is read again. */
   .farm-bar--visit [role="status"] { scroll-margin-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
 }
@@ -106,7 +106,8 @@
 .farm-history .farm-history-table th, .farm-history .farm-history-table td { width: auto; padding: 6px 4px; border-bottom: 1px solid var(--border-medium); text-align: end; }
 .farm-history .farm-history-table th:first-child { text-align: start; }
 @media (max-width: 575px) {
-  .farm-shop-status > button, .farm-harvest-all > .farm-sell-all, .farm-ui .farm-bar--visit .farm-harvest-all > .farm-sell-all { width: 100%; }
+  .farm-shop-status > button, .farm-bar-buttons, .farm-bar--visit .farm-bar-buttons { width: 100%; }
+  .farm-ui .farm-harvest-all .farm-sell-all { flex: 1; min-width: 0; padding-inline: 8px; }
   .farm-shop-heading { gap: 8px; }
   .farm-prices .farm-price-detail > td { padding: 12px 6px 16px; }
   /* The longest English crop name has to stay on one line. */

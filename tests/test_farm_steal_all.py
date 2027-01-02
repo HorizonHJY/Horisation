@@ -120,7 +120,7 @@ def test_daily_cap_stops_inside_the_batch(client, social):
     assert left() == {0: 9, 1: 9, 2: 10, 3: 10}
     refused = client.post('/api/farm/steal_all', json={'owner': 'a'})
     assert refused.status_code == 429 and refused.json['code'] == 'DAILY_LIMIT'
-    assert refused.json['params'] == {'cap': 10} and db.get_me('b')['steals_today'] == 10
+    assert refused.json['params'] == {'cap': 10} and db.friend_farm('b', 'a')['steals_today'] == 10
 
 
 def test_warehouse_cap_stops_inside_the_batch(client, social):
@@ -175,8 +175,8 @@ def test_one_notice_for_the_batch_and_merged_with_the_next(client, social, monke
     assert emitted == [(('farm_stolen', {'thief': 'b', 'thief_display': 'Member b', 'count': 3, 'slot': 0,
                                          'crop': 'carrot'}), {'room': 'user_a'})]
     assert len(pushes) == 1 and pushes[0][0][1]['body'] == 'Member b took 3 crops from your farm.'
-    # The owner's log still names every plot.
-    assert sorted(e['slot'] for e in db.list_log('a')['events']) == [0, 1, 2]
+    # One line in the owner's log.
+    assert [(e['amount'], e['crops']) for e in db.list_log('a')['events']] == [(3, [{'crop': 'carrot', 'n': 3}])]
     ripe(social, slots=(3,))
     social['now'] -= timedelta(minutes=45)  # inside the window of the batch, plot 3 made ripe by hand
     with db._write_session() as s:
@@ -196,7 +196,7 @@ def test_an_unexpected_failure_rolls_the_whole_batch_back(social, monkeypatch):
     monkeypatch.setattr(db, '_take_one', second_breaks)
     with pytest.raises(RuntimeError):
         db.steal_all('b', 'a')
-    assert left() == {0: 10, 1: 10} and total('b') == 0 and db.get_me('b')['steals_today'] == 0
+    assert left() == {0: 10, 1: 10} and total('b') == 0 and db.friend_farm('b', 'a')['steals_today'] == 0
 
 
 def test_one_rate_limited_write(client, social, monkeypatch):
