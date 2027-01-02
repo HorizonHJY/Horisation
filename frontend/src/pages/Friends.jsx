@@ -18,6 +18,7 @@ import MeetupTimePicker, { fmtMeetupAt, meetupStatusLabel, MEETUP_STATUS_TONE } 
 import { pick, useI18n, usePageTitle, errText } from '../i18n'
 import OfferSheet from '../components/OfferSheet'
 import DealBar from '../components/DealBar'
+import ShareListing, { ListingCard } from '../components/ListingShare'
 import { publishListing, refreshListing, useListings } from '../lib/listingSnapshots'
 import { isOfferExpired } from '../lib/offers'
 import { nameForMe } from '../lib/friendName'
@@ -91,6 +92,7 @@ function parseImageMessage(text) {
 // plain content column. The server refuses the prefix from clients, so a
 // card in the history is always something the server decided to say.
 //   interest               — a buyer tapped "Message seller" about a listing
+//   listing                — the seller put one of their listings in the chat
 //   reserved               — the seller held a listing for this buyer
 //   sold / sold_update     — the seller sold it to this buyer / took that back
 //   reviewed               — the sender reviewed that sale (never what it says); `both`: so has the other
@@ -101,7 +103,7 @@ function parseImageMessage(text) {
 //   tarot_gift             — a spare tarot card given to this friend
 //   game_invite            — "come into my game room", with the game and the room
 //   bill_invite            — "join my bill", with its id and name
-const SYS_KINDS = ['interest', 'reserved', 'reviewed', 'sold_update', 'sold', 'offer_update', 'offer', 'meetup_update', 'meetup',
+const SYS_KINDS = ['interest', 'listing', 'reserved', 'reviewed', 'sold_update', 'sold', 'offer_update', 'offer', 'meetup_update', 'meetup',
                    'contact_request_update', 'contact_request', 'contact', 'tarot_gift', 'game_invite', 'bill_invite']
 function parseSystemMessage(text) {
   if (typeof text !== 'string' || !text.startsWith('[sys:')) return null
@@ -110,7 +112,7 @@ function parseSystemMessage(text) {
   try {
     const data = JSON.parse(text.slice(`[sys:${kind}]`.length))
     if (!data || typeof data !== 'object') return null
-    if (['interest', 'reserved', 'reviewed', 'sold', 'sold_update'].includes(kind) && !data.listing_id) return null
+    if (['interest', 'listing', 'reserved', 'reviewed', 'sold', 'sold_update'].includes(kind) && !data.listing_id) return null
     if ((kind === 'offer' || kind === 'offer_update') && (!data.offer_id || !data.listing_id)) return null
     return { kind, data }
   } catch (_) { return null }
@@ -192,6 +194,7 @@ function renderMessageContent(content, isMe, navigate, ctx) {
       </>
     )
   }
+  if (sys?.kind === 'listing') return <ListingCard data={sys.data} />
   if (sys && sys.kind === 'interest') {
     const d = sys.data
     const price = typeof d.price === 'number' ? `$${d.price.toFixed(2).replace(/\.00$/, '')}` : null
@@ -703,6 +706,7 @@ function ContactDeclinedLine({ data, me }) {
 // an image reads as a photo rather than its raw url.
 function sysPreview(sys, t, fmt, lang) {
   switch (sys.kind) {
+    case 'listing':                return t('friends.preview.listing', { title: sys.data.title })
     case 'reserved':               return t('friends.preview.reserved', { title: sys.data.title })
     case 'sold':                   return t('friends.preview.sold', { title: sys.data.title })
     case 'reviewed':               return t('friends.preview.reviewed', { title: sys.data.title })
@@ -899,6 +903,7 @@ export default function Friends() {
   // ─ Meetup state ─
   const [meetupPickerOpen, setMeetupPickerOpen] = useState(false)
   const [offerSheetOpen, setOfferSheetOpen] = useState(false)
+  const [shareListingOpen, setShareListingOpen] = useState(false)
   const [offerStates, setOfferStates] = useState({})
   const [offerAcceptTarget, setOfferAcceptTarget] = useState(null)
   const [offerAcceptBusy, setOfferAcceptBusy] = useState(false)
@@ -1735,9 +1740,9 @@ export default function Friends() {
   const chatListingIds = [...new Set([interestDraft?.listingId,
     ...chatHistory.map(m => parseSystemMessage(m.content)).map(s => s?.kind !== 'reviewed' && s?.data.listing_id).reverse()].filter(Boolean))]
 
-  const [offerListing] = useListings(chatListingIds.slice(0, 1))
-  const canMakeOffer = !!(activeChat && offerListing?.negotiable && offerListing.seller_username === activeChat.username &&
-    offerListing.seller_username !== user.username && ['active', 'reserved'].includes(offerListing.status))
+  // Theirs, not one I shared after it.
+  const offerListing = useListings(chatListingIds).find(l => l && l.seller_username === activeChat?.username)
+  const canMakeOffer = !!(offerListing?.negotiable && ['active', 'reserved'].includes(offerListing.status))
 
   // Returns false to keep the picker open on failure.
   const proposeMeetup = async (atUtc) => {
@@ -2116,6 +2121,10 @@ export default function Friends() {
         </Modal>
       )}
 
+      {shareListingOpen && activeChat && (
+        <ShareListing to={activeChat.username} onClose={() => setShareListingOpen(false)}
+                      onSent={msg => { setShareListingOpen(false); mergeCard(activeChat.username, msg) }} />
+      )}
       {offerSheetOpen && canMakeOffer && (
         <OfferSheet listing={offerListing} onClose={() => setOfferSheetOpen(false)}
                     onSent={() => { setInterestDraft(null); refreshOffers().catch(() => {}); flash(t('market.offer.sent')) }} />
@@ -2470,7 +2479,7 @@ export default function Friends() {
                     }
                     const sysMsg = parseSystemMessage(m.content)
                     const isCard = !!parseJoinUrl(m.content) ||
-                      (sysMsg && ['offer', 'offer_update', 'meetup', 'meetup_update', 'contact', 'contact_request', 'contact_request_update', 'tarot_gift', 'game_invite', 'bill_invite', 'reserved', 'sold', 'sold_update', 'reviewed'].includes(sysMsg.kind))
+                      (sysMsg && sysMsg.kind !== 'interest')
                     const state  = m._state
                     const stateCls = state === 'sending' ? ' is-pending'
                                    : state === 'failed'  ? ' is-failed'
@@ -2637,6 +2646,11 @@ export default function Friends() {
                             onClick={() => { setChatMenuOpen(false); setOfferSheetOpen(true) }}>
                       <span className="fr-plus-menu__icon"><i className="fas fa-hand-holding-dollar" aria-hidden="true" /></span>
                       <span>{t('market.offer.make')}</span>
+                    </button>
+                    <button type="button" className="fr-plus-menu__item" role="menuitem"
+                            onClick={() => { setChatMenuOpen(false); setShareListingOpen(true) }}>
+                      <span className="fr-plus-menu__icon"><i className="fas fa-tag" aria-hidden="true" /></span>
+                      <span>{t('friends.pane.shareListing')}</span>
                     </button>
                     <button type="button" className="fr-plus-menu__item" role="menuitem"
                             onClick={() => { setChatMenuOpen(false); openSharePreview() }}>

@@ -4668,7 +4668,8 @@ def get_user_rating_summary(username: str) -> dict:
 
 
 def get_candidate_buyers(seller: str, listing_id: str) -> list[dict]:
-    """People who had private chat with seller mentioning this listing.
+    """People who had private chat with seller mentioning this listing (a card
+    the seller sent on their own does not count: nobody asked).
     Falls back to the seller's friends when nothing matches.
     Each result has {username, display_name, avatar_url, reason}.
     """
@@ -4678,6 +4679,7 @@ def get_candidate_buyers(seller: str, listing_id: str) -> list[dict]:
             or_(PrivateChatMessage.room_key.like(f'{seller}:%'),
                 PrivateChatMessage.room_key.like(f'%:{seller}')),
             PrivateChatMessage.content.like(f'%{listing_id}%'),
+            ~PrivateChatMessage.content.startswith('[sys:listing]'),
         ).all()
         for r in rows:
             parts = r.room_key.split(':', 1)

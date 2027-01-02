@@ -17,14 +17,14 @@ export function publishListing(id, listing) {
 
 /** Ask again; what is shown stays until the answer is in. */
 export async function refreshListing(id) {
-  const mine = publishListing(id, snapshots.get(id)?.listing || null)
+  const mine = publishListing(id, snapshots.get(id)?.listing)
   const d = await api.get(`/api/market/listings/${encodeURIComponent(id)}?track=0`)
   // A newer answer may have landed meanwhile; an old one must not undo it.
   // No answer (offline) is not "gone".
   if (snapshots.get(id) === mine) publishListing(id, d.ok ? d.listing : d.status === 404 ? null : mine.listing)
 }
 
-/** ids -> the listings known so far (null while unknown or gone), in the same order. */
+/** ids -> the listings known so far (undefined while unknown, null when gone), in the same order. */
 export function useListings(ids) {
   const [, bump] = useState(0)
   useEffect(() => {
@@ -45,5 +45,5 @@ export function useListings(ids) {
     document.addEventListener('visibilitychange', load)     // back to the app: it may have sold meanwhile
     return () => document.removeEventListener('visibilitychange', load)
   }, [key])
-  return ids.map(id => snapshots.get(id)?.listing || null)
+  return ids.map(id => snapshots.get(id)?.listing)
 }

@@ -1281,6 +1281,33 @@ def send_interest_route(listing_id):
                     'seller_username': listing['seller_username']}), 201
 
 
+@market_bp.route('/listings/<listing_id>/share', methods=['POST'])
+@login_required
+def share_listing_route(listing_id):
+    """The seller puts one of their listings for sale in the chat with `to`.
+    Like any message it may go to whoever can be written to, friend or not."""
+    me      = request.current_user['username']
+    listing = market_db.get_listing(listing_id)
+    if not listing or not _exclusion().allows('listing', listing_id, listing['seller_username']):
+        return _err('LISTING_NOT_FOUND', 'Listing not found.', 404)
+    if listing['seller_username'] != me:
+        return _err('SELLER_ONLY', 'Only the seller can share this listing.', 403)
+    if listing['status'] != 'active':
+        return _err('LISTING_UNAVAILABLE', 'Listing is not available.')
+
+    body = request.get_json(silent=True)
+    to   = body.get('to') if isinstance(body, dict) else None
+    if not isinstance(to, str) or to == me or not market_db.db_get_user(to):
+        return _err('USER_NOT_FOUND', 'That user does not exist.')
+    if to in _exclusion().users:
+        return _err('BLOCKED', 'Interaction unavailable.', 403)
+
+    msg = _send_market_card('listing', me, me, to, _listing_card(listing, me, to))
+    _push_other_party(me, to, f"{market_db.db_display_name(me) or 'Someone'} shared a listing",
+                      listing['title'], f"market-share-{listing['id']}")
+    return jsonify({'ok': True, 'message': msg}), 201
+
+
 @market_bp.route('/listings/<listing_id>/reserve', methods=['PUT'])
 @login_required
 def reserve_listing_route(listing_id):

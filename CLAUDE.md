@@ -357,6 +357,7 @@ Failed responses from the category, listing, review, wanted and meetup routes ar
 | POST | `/listings/<id>/images` | login | Append photos (multipart `images`, seller only) up to the 3-photo total; validated and refused before anything reaches R2, R2 objects dropped if the DB step fails. Returns the listing; id, share URL and `view_count` untouched. |
 | DELETE | `/listings/<id>/images/<image_id>` | login | Remove one photo (seller only): DB row first, R2 object best-effort. 404 `IMAGE_NOT_FOUND` when the photo is not on this listing. |
 | DELETE | `/listings/<id>` | login | Delete + R2 cleanup (seller only) |
+| POST | `/listings/<id>/share` | login | `{to}`: the seller puts an active listing of theirs in the chat with `to`, as `[sys:listing]` → 201 `{ok, message}`. 404 `LISTING_NOT_FOUND`, 403 `SELLER_ONLY` / `BLOCKED`, 400 `LISTING_UNAVAILABLE` (not active) / `USER_NOT_FOUND` |
 | POST | `/listings/<id>/sold` | login | Mark as sold; a `buyer` opens the deal both sides review, and posts `[sys:sold]` in their chat |
 | POST | `/listings/<id>/restore` | login | Restore sold → active; a deal still waiting for a review is called off (`[sys:sold_update]`) |
 | POST | `/deals/<id>/review` | login | Buyer or seller reviews the deal, once (409 `ALREADY_REVIEWED`); posts `[sys:reviewed]` in their chat, without rating, tags or note: reviews are blind until both are in or 7 days passed |
@@ -666,6 +667,9 @@ to reserve, mark sold, undo a sale and review: reserve → sold → both review 
 review needs a deal, and only a sale to a named buyer opens one). Which items it
 shows is `lib/chatDeals.js`; what a listing is *now*, for the bar and the cards,
 is `lib/listingSnapshots.js`. New chat cards go out through `_send_market_card`.
+`[sys:listing]` (「分享商品」 in the chat's plus menu, `components/ListingShare.jsx`) is the
+seller offering one of their own; the bar, offers and meetups read its
+`listing_id` like any other card's, and it is not counted as interest.
 The `[sys:reviewed]` card comes from whoever reviewed; its Review button opens
 the bar's form and shows only while that deal is still in `pendingDeals`.
 
