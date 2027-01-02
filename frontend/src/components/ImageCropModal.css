@@ -7,7 +7,7 @@
   margin-inline: auto;
   overflow: hidden;
   border-radius: var(--radius-md);
-  background: var(--bg-subtle);
+  background: var(--bg-subtle) 0 0 / 100% 100%;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -20,10 +20,11 @@
   position: absolute; top: 0; left: 0;
   max-width: none;
   display: block;
+  background: #fff; /* token-lint-allow: a transparent picture is saved on white, same in both themes */
   pointer-events: none;
   will-change: transform;
 }
-/* Avatar: the saved picture is the square; the ring shows what a round avatar keeps. */
+/* The saved picture is the square; the ring shows what a round picture keeps. */
 .crop-frame__ring {
   position: absolute; inset: 0;
   border-radius: 50%;

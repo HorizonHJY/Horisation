@@ -144,7 +144,7 @@ function GroupForm({ initial, categories = [], busy, submitLabel, savingLabel, o
     setCropSource(file)
   }
 
-  // The cover frame is 16:9 everywhere, so the person picks which part shows.
+  // The picture is round in the chat list, so the person picks what the circle shows.
   const onCropped = (file) => {
     setCropSource(null)
     setCoverFile(file)
@@ -248,7 +248,7 @@ function GroupForm({ initial, categories = [], busy, submitLabel, savingLabel, o
         </div>
         <small className="gr-form__hint">{t('groups.form.coverHint', { mb: MAX_COVER_MB })}</small>
         {cropSource && (
-          <ImageCropModal file={cropSource} aspect={16 / 9} onCancel={() => setCropSource(null)} onConfirm={onCropped} />
+          <ImageCropModal file={cropSource} aspect={1} round maxWidth={1080} onCancel={() => setCropSource(null)} onConfirm={onCropped} />
         )}
       </div>
 
@@ -683,7 +683,7 @@ export function GroupPane({ group, categories, onClose, onChanged, showToast }) 
 
   return (
     <>
-      <ChatHead avatar={<Avatar square display={detail.name} avatar={detail.cover_url} size={36} />}
+      <ChatHead avatar={<Avatar group display={detail.name} avatar={detail.cover_url} size={36} />}
                 title={detail.name} sub={t('groups.memberCount', { count: detail.member_count ?? 0, n: fmt.number(detail.member_count ?? 0) })}
                 menu={menu} onClose={onClose} />
 

@@ -28,7 +28,7 @@ export default function GroupInviteCard({ data, onOpen, flash }) {
 
   return (
     <InviteCard onTap={{ join, open: () => onOpen(data.group) }[now]} busy={busy}
-                art={<span className="invite-card__icon"><Avatar square size={44} avatar={group.cover_url} /></span>}
+                art={<span className="invite-card__icon"><Avatar group size={44} avatar={group.cover_url} /></span>}
                 title={group.name}
                 sub={<small>{group.member_count ? t('groups.peopleCount', { count: group.member_count, n: fmt.number(group.member_count) }) : t('friends.chats.groupsSection')}</small>}
                 act={now && t(`groups.invite.${now}`)} />

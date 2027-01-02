@@ -5,17 +5,17 @@ import { StickerPicker } from './Stickers'
 
 /* The pieces a chat with a friend and a chat with a group share. */
 
-/** A friend is a circle, with a dot while online; a group (`square`) is its cover. */
-export function Avatar({ display, avatar, size = 40, online = false, square = false }) {
+/** A circle: a friend, with a dot while online, or a `group` by its picture. */
+export function Avatar({ display, avatar, size = 40, online = false, group = false }) {
   const { t } = useI18n()
   const box = { width: size, height: size }
   return (
-    <span className={`fr-av${square ? ' fr-av--square' : ''}`} style={box}>
+    <span className="fr-av" style={box}>
       {avatar
         ? <img src={avatar} alt="" />
         : (
           <span className="fr-av__fallback" aria-hidden="true" style={{ fontSize: size * 0.4 }}>
-            {square ? <i className="fas fa-users" /> : display?.[0]?.toUpperCase() || '?'}
+            {group ? <i className="fas fa-users" /> : display?.[0]?.toUpperCase() || '?'}
           </span>
         )}
       {online && <span className="fr-av__dot" aria-label={t('friends.online')} />}

@@ -145,9 +145,9 @@
   display: flex; gap: .75rem; align-items: flex-start;
 }
 .gr-form__cover-preview {
-  width: 128px; height: 72px;
+  width: 72px; height: 72px;
   border: 1px dashed var(--border-soft);
-  border-radius: 10px;
+  border-radius: 50%;
   background: var(--bg-subtle);
   display: flex; align-items: center; justify-content: center;
   overflow: hidden;
@@ -166,6 +166,10 @@
 .gr-about dl { margin: 0; }
 .gr-about dt { font-size: .78rem; font-weight: 600; color: var(--text-muted); }
 .gr-about dd { margin: 4px 0 16px; font-size: .92rem; white-space: pre-wrap; word-break: break-word; }
+
+/* A group picture cut by the round crop is square: a circle here too. */
+.gr-card__img img.framed-photo--square,
+.gr-about__cover img.framed-photo--square { clip-path: circle(closest-side); transform: scale(.9); }
 
 .gr-join { display: flex; flex-direction: column; gap: 8px; }
 .gr-join--pending {

@@ -108,7 +108,7 @@ requires that exact role (an admin or a user named `horizon` is not sufficient).
   difficulty is `easy|moderate|hard` or null. Published defaults to 1.
 - Exactly one optional JPG/PNG cover, at most 5 MiB. Upload/replace/remove lives
   inside the form. Picking a file opens the shared 16:9 crop dialog
-  (`ImageCropModal`); the cropped JPEG is what gets uploaded, and the detail hero
+  (`ImageCropModal`), which zooms out until the whole picture fits; the cropped JPEG is what gets uploaded, and the detail hero
   shows that whole 16:9 picture (detail column 880px, no height cap). The shared `r2_manager.validate_image` / upload path is reused.
 - Save entry first, then cover. A failed cover update **keeps the saved entry**
   and shows a translated toast; edit to retry. Replacement saves the new R2 key

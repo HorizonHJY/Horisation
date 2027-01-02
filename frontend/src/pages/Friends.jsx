@@ -2191,7 +2191,7 @@ export default function Friends() {
                            unread={groupRows.reduce((n, g) => n + (groupUnread[g.id] || 0), 0)}>
                 {groupRows.map(g => (
                   <ChatRow key={g.id} current={side?.group?.id === g.id}
-                           avatar={<Avatar square display={g.name} avatar={g.cover_url} size={44} />}
+                           avatar={<Avatar group display={g.name} avatar={g.cover_url} size={44} />}
                            name={g.name} time={listTime(g.last_at, t, fmt)} count={groupUnread[g.id]}
                            last={g.last_content
                              ? <>{g.replied_to_me && groupUnread[g.id] > 0 && <b className="fr-conv__reply">{t('friends.chats.repliedToYou')} </b>}

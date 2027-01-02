@@ -21,13 +21,17 @@ export default function FramedPhoto({
   src, alt = '', className = '', onLoad, frame = FRAME_ASPECT, maxCropped = MAX_CROPPED, ...img
 }) {
   const [fit, setFit] = useState('cover')
+  const [square, setSquare] = useState(false)     // for a frame that shows a square photo as a circle
   const ref = useRef(null)
   const measure = (node) => {
-    if (node?.naturalWidth) setFit(photoFit(node.naturalWidth, node.naturalHeight, frame, maxCropped))
+    if (!node?.naturalWidth) return
+    setFit(photoFit(node.naturalWidth, node.naturalHeight, frame, maxCropped))
+    setSquare(node.naturalWidth === node.naturalHeight)
   }
   // A cached photo can be complete before React attaches onLoad.
   useEffect(() => {
     setFit('cover')
+    setSquare(false)
     if (ref.current?.complete) measure(ref.current)
   }, [src, frame, maxCropped])
 
@@ -39,7 +43,7 @@ export default function FramedPhoto({
         ref={ref}
         src={src}
         alt={alt}
-        className={`framed-photo${fit === 'fit' ? ' framed-photo--fit' : ''}${className ? ` ${className}` : ''}`}
+        className={`framed-photo${fit === 'fit' ? ' framed-photo--fit' : ''}${square ? ' framed-photo--square' : ''}${className ? ` ${className}` : ''}`}
         onLoad={(e) => { measure(e.currentTarget); onLoad?.(e) }}
       />
     </>

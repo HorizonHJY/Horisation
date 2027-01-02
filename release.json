@@ -1,8 +1,8 @@
 {
-  "version": "1.1.77",
-  "display": "1.1.77",
-  "git_sha": "8fa0ba17",
-  "released_at": "2027-01-02T17:31:07Z",
-  "summary_zh": "和好友聊天可以直接粘贴图片了，消息里的图片也能一键复制。",
-  "summary_en": "You can now paste a picture straight into a chat with a friend, and copy one out of a message."
+  "version": "1.1.78",
+  "display": "1.1.78",
+  "git_sha": "ce0f4046",
+  "released_at": "2027-01-02T17:35:39Z",
+  "summary_zh": "裁剪群头像时可以缩小到放下整张图，群头像现在是圆形；个人头像、好去处和攻略封面也能这样缩小。",
+  "summary_en": "You can now zoom out to fit a whole picture when cropping, and group pictures are round; profile pictures, place and guide covers zoom out the same way."
 }
