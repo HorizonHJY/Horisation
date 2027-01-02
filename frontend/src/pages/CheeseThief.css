@@ -208,11 +208,11 @@
 .ct-tile:disabled { cursor: default; opacity: 0.62; }
 /* Night tiles look the same whether or not this phone may press one. */
 .ct-tile--night[aria-disabled="true"] { cursor: default; }
-.ct-tile--night[aria-disabled="true"]:active,
-.ct-board__confirm[aria-disabled="true"]:active:not(:disabled) { transform: none; box-shadow: 0 3px 0 var(--pt-ink); }
-.ct-board__confirm[aria-disabled="true"] { cursor: default; }
-/* On a phone the kitchen gives up the height of the button, so it sits where the last row of tiles was. */
-@media (max-width: 959.98px) { .pt-stage:has(.ct-board__confirm) .ct-scene { aspect-ratio: 400 / 128; } }
+.ct-tile--night[aria-disabled="true"]:active { transform: none; box-shadow: 0 3px 0 var(--pt-ink); }
+/* The same on every phone: no press, no hover glow. */
+.ct-board__confirm.pt-btn--primary:not(:disabled):is(:hover, :active) { transform: none; box-shadow: 0 3px 0 var(--pt-ink); filter: none; }
+/* On a phone the kitchen gives up its top half (the window) to the button, which then sits where the last row of tiles was. */
+@media (max-width: 959.98px) { .pt-stage:has(.ct-board__confirm) .ct-scene { margin-top: -30%; } }
 .pt-stage[data-time="dawn"] .ct-tile.is-picked { border-color: var(--pt-ink); box-shadow: 0 0 0 3px var(--pt-accent-deep), 0 3px 0 var(--pt-ink); }
 .pt-stage[data-time="dawn"] .ct-tile.is-picked .ct-tile__mark { color: #8a4b06; border-color: var(--pt-accent-deep); }
 .ct-voted { display: grid; justify-items: center; gap: 10px; padding: 10px 0; }

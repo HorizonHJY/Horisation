@@ -356,13 +356,12 @@ if (N > 4) {
     await stageShot(thief, '06-pick-thief-changed-390')
     // at a table of six it is never confirmed: a full choice still counts when the call to close comes
     if (N !== 6) await thief.page.locator('.ct-board__confirm').click()
-    await thief.page.waitForFunction(async (c) => {
+    const sent = await (await thief.page.waitForFunction(async (c) => {
       const r = await fetch(`/api/cheese-thief/rooms/${c}`, { credentials: 'include' }).then(x => x.json())
-      return r.room.me.picked || r.room.phase.name !== 'pick'
-    }, code, { timeout: 20000 })
-    const sent = (await stateOf(thief)).me.picked || []
+      return r.room.me.picked || (r.room.phase.name !== 'pick' && [])
+    }, code, { timeout: 20000 })).jsonValue()
     assert.deepEqual(sent.map(u => st.players.find(x => x.username === u).display_name).sort(), final.map(k => names[k]).sort(), 'the last choice is the one that counts')
-    await sameButton('once confirmed')
+    if (N !== 6) await sameButton('once confirmed')      // at six the step is about to end
   }
   await stageShot(thief, '06-pick-thief-done-390')
   await thief.page.setViewportSize({ width: 1440, height: 900 })

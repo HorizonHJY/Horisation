@@ -104,7 +104,9 @@ export default function CheeseThief() {
   const confirmPick = async () => {
     setTap({ ...cur, sent: true })
     const d = await api.post(`/api/cheese-thief/rooms/${roomCode}/pick`, { targets: cur.targets })
-    if (!d.ok) { setTap(cur); fail(d, 'tapFailed') }
+    if (d.ok) return
+    setTap(cur)
+    if (step !== 'close') fail(d, 'tapFailed')
   }
   const castVote = () => ballot && send('vote', { target: ballot }, 'voteFailed')
   useEffect(() => { setBallot(null) }, [room?.round, phaseName])
@@ -114,7 +116,11 @@ export default function CheeseThief() {
   const cue = room?.status === 'playing' ? cueFor(phase, step) : null
   // Time is up with everyone chosen and nothing confirmed: that choice counts.
   const pickOver = phaseName === 'pick' && step === 'close' && cur.targets.length === taps
-  useEffect(() => { if (pickOver && pickReady) confirmPick() }, [pickOver])   // once: a failed send is theirs to retry
+  useEffect(() => {
+    if (!pickOver || !pickReady) return
+    const id = setTimeout(confirmPick, 400)          // a send that fails is tried again until the step ends
+    return () => clearTimeout(id)
+  }, [pickOver, pickReady, cur.targets])
   useEffect(() => {
     if (!isHost || room?.status !== 'playing') return
     const mark = `${roomCode}:${room.round}:${phaseName}:${cue || ''}`
