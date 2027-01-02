@@ -38,7 +38,8 @@ export async function open([username, password]) {
   await context.request.patch(`${base}/api/auth/me/settings`, { data: { lang, theme } })
   const page = await context.newPage()
   page.on('pageerror', e => problems.push(`${username}: ${e.message}`))
-  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|WebSocket/.test(m.text())) problems.push(`${username}: ${m.text().slice(0, 200)}`) })
+  // WebKit names the viewport key it does not know; index.html sets it on purpose.
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|WebSocket|interactive-widget/.test(m.text())) problems.push(`${username}: ${m.text().slice(0, 200)}`) })
   const call = async (method, url, data) => {
     const r = await context.request.fetch(base + url, { method, data })
     return { status: r.status(), ...(await r.json().catch(() => ({}))) }
