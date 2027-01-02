@@ -2,11 +2,18 @@
 export function pastedPicture(data) {
   const file = [...data.files].find(f => f.type.startsWith('image/'))
   const text = data.getData('text/plain')
-  return file && (!text || text.includes(file.name)) ? file : null   // a file copied in Finder carries its name as text
+  const itsText = !text
+    || text.includes(file?.name)                                             // a file copied in Finder: its name
+    || (/^\S+$/.test(text) && data.getData('text/html').includes('<img'))    // copied from a page in Firefox or Safari: its address
+  return file && itsText ? file : null
 }
 
 /** Puts the picture at `url` on the clipboard. Call it straight from the click: Safari wants the write there, not after the download. */
-export const copyPicture = (url) => navigator.clipboard.write([new ClipboardItem({ 'image/png': pngOf(url) })])
+export function copyPicture(url) {
+  const png = pngOf(url)
+  png.catch(() => {})   // write() reports it; if write() itself was refused, nobody else would
+  return navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
+}
 
 /** PNG is the one picture format that every browser takes. */
 async function pngOf(url) {

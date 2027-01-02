@@ -322,7 +322,7 @@ for (const { name, width, height, touch, theme, lang } of [
     }, text)
     await box.focus()
     check(await paste('A1\tB1') && await bar.count() === 0, 'words copied with a picture of them are pasted as the picture')
-    if (BROWSER === 'chromium') await page.keyboard.press('Control+V')    // the picture that the menu just copied
+    if (BROWSER === 'chromium') await page.keyboard.press('ControlOrMeta+V')    // the picture that the menu just copied
     else await paste()
     await bar.locator('img').waitFor()
     await page.waitForFunction(() => document.querySelector('.fr-draft--picture img').naturalWidth > 0)
@@ -353,6 +353,7 @@ for (const { name, width, height, touch, theme, lang } of [
       check(await page.waitForFunction(() => !document.querySelector('.fr-draft--picture'), null, { timeout: 2000 }).then(() => true, () => false), 'a pasted picture follows into another chat')
       await page.locator('.fr-conv', { hasText: 'Mia' }).first().click()
       await sleep(200)
+      check(await bar.count() === 0, 'a pasted picture is back after another chat')
     }
 
     // With the keyboard up the column is short; the menu still has to fit in it.

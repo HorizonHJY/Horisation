@@ -1830,7 +1830,7 @@ export default function Friends() {
   const chatFileRef = useRef(null)
 
   const imageFits = (file) => {
-    const problem = !/^image\//.test(file.type) ? 'imagesOnly' : file.size > 5 * 1024 * 1024 ? 'imageTooLarge' : null
+    const problem = !/^image\/(jpeg|png|gif|webp)$/.test(file.type) ? 'imagesOnly' : file.size > 5 * 1024 * 1024 ? 'imageTooLarge' : null
     if (problem) flash(t(`friends.toast.${problem}`), 'danger')
     return !problem
   }

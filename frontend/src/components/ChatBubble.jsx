@@ -192,7 +192,7 @@ function DraftBar({ label, cancelLabel, onCancel, className = '', children }) {
   const cancel = useRef(onCancel)
   cancel.current = onCancel
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); cancel.current() } }   // the chat stays
+    const onKey = (e) => { if (e.key === 'Escape' && !e.isComposing) { e.stopPropagation(); cancel.current() } }   // the chat stays
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [])
