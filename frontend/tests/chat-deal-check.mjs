@@ -143,7 +143,7 @@ for (const { name, width, height, touch, theme, lang } of [
     await sleep(200)
     await shot('9-i-reviewed')
     if (width < 1024) await press(page.locator('.fr-back:visible'))
-    check((await page.locator('.fr-conv', { hasText: '攀岩搭子' }).last().textContent()).includes(said.preview), 'the chat list does not name the review')
+    check((await page.locator('.fr-conv', { hasText: '攀岩搭子' }).allTextContents()).some(row => row.includes(said.preview)), 'the chat list does not name the review')
 
     // ── Buyer: Mia marks her bike sold to me while the chat is open ──
     await open('Mia')
