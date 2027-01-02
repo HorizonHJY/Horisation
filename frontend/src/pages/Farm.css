@@ -199,7 +199,7 @@
 .farm-confetti i { top: 60%; border-radius: 2px; background: var(--accent-text); }
 .farm-confetti i:nth-child(3n) { background: var(--warning); }
 .farm-confetti i:nth-child(3n+1) { background: var(--success); }
-.farm-fx--uproot > img, .farm-fx--uproot > svg { opacity: 0; }
+.farm-fx--uproot > img { opacity: 0; }
 .farm-wallet .farm-bump { display: inline-block; }
 .farm-ui .farm-sound { min-height: 44px; min-width: 44px; padding: 8px; display: inline-grid; place-items: center; border-radius: 50%; }
 .farm-flight { position: fixed; z-index: 1100; width: 0; height: 0; pointer-events: none; }

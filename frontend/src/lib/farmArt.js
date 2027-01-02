@@ -1,4 +1,4 @@
-import { fieldPlots, fieldStage, MAX_PLOTS } from './farm'
+import { fieldPlots, fieldStage, growthInfo, MAX_PLOTS } from './farm'
 
 // The farm's pictures (src/assets/farm), by name:
 // `<crop>-<stage>` a plant on a square canvas, root at 50% / 83%; a fruit tree on 1000 x 1150, root at 50% / 95.6%
@@ -24,7 +24,7 @@ const loadAll = urls => Promise.all([...new Set(urls)].filter(Boolean).map(load)
  *  for `wait` ms at most. What they grow into next, and the `later` pictures, follow. */
 export async function loadField(plots, later = [], wait = 2500) {
   const wild = fieldPlots(plots).length < MAX_PLOTS ? ['land-wild', 'land-wild-sign'] : []
-  const now = [...plots.flatMap(plot => [art(`soil-${plot.soil || 0}`), plantArt(plot.crop, fieldStage(plot))]),
+  const now = [...plots.flatMap(plot => [art(`soil-${plot.soil || 0}`), plantArt(plot.crop, growthInfo(plot)?.mature ? 'mature' : fieldStage(plot))]),
     ...[...wild, 'pit-empty', 'pit-planted', 'pit-sign'].map(art)]
   await Promise.race([loadAll(now), new Promise(done => setTimeout(done, wait))])
   loadAll([...plots.flatMap(plot => [art(`soil-${(plot.soil || 0) + 1}`), ...(plot.crop ? ['sprout', 'growing', 'mature', 'ripe'] : []).map(stage => plantArt(plot.crop, stage))]),

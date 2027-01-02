@@ -453,7 +453,7 @@ Plan: [plan](plans/2026-12-24-farm-crops-in-soil.md). Frontend only; no API, tab
 - **First stage is the same for every crop.** `lib/farm.js` `fieldStage(plot, now)` adds `sown` for
   the first `SOWN_SHARE` (10%) of the growth time: a few seeds on the soil (`sown`), where the
   seedlings will come up. After
-  that every crop shows the same six seedlings until `growing`. `artStage` is unchanged (cards and
+  that every field crop shows the same six seedlings, a tree its own sapling, until `growing`. `artStage` is unchanged (cards and
   the friend view still use it); `GROWTH_STAGES` and the server are untouched.
 - A grown field nearly fills its tile and leans over the tile behind. **The tile's diamond is the
   only tap target** (`.farm-hit`); crops take no pointer events, so the plot behind a tall crop is
@@ -640,7 +640,7 @@ tip with crop, stage, time to the next stage and time to ripe; a ripe plot
 shows its yield and the time left before it withers. Every plot not bought yet
 is drawn as a grassy patch (`WastePlot`; since 2026-12-24, before that only the next one); tapping it opens Shop on the plot
 item, and nothing is drawn once all `MAX_PLOTS` are owned. `/dev/farm-preview` (development builds
-only) shows every crop's stages, icon and seed packet.
+only) shows every crop's sprout, growing and ripe picture, icon and seed packet.
 
 ### A friend's farm
 
