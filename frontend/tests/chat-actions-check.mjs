@@ -94,7 +94,7 @@ for (const { name, width, height, touch, theme, lang } of [
       await cdp.detach()
     } else {
       const send = (type, at) => row.evaluate((el, [type, clientX, clientY]) =>
-        el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'touch', clientX, clientY })), [type, at, y])
+        el.querySelector('.fr-swipe__row').dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'touch', clientX, clientY })), [type, at, y])
       await send('pointerdown', x)
       for (const at of steps) { await send('pointermove', at); await sleep(20) }
       await send('pointerup', x + dx)
