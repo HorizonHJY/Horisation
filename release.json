@@ -1,8 +1,8 @@
 {
-  "version": "1.1.70",
-  "display": "1.1.70",
-  "git_sha": "30c0f06e",
-  "released_at": "2027-01-02T06:02:58Z",
-  "summary_zh": "卖出商品后可以马上评价买家；没评的交易都在「我的商品」的「待评价」里。",
-  "summary_en": "Review the buyer right after you mark an item sold; deals you have not reviewed yet wait under Pending reviews in My Listings."
+  "version": "1.1.71",
+  "display": "1.1.71",
+  "git_sha": "9ef561a5",
+  "released_at": "2027-01-02T06:53:58Z",
+  "summary_zh": "猫猫归位闯关时放错了猫再重来，棋盘会换一个方向；连着重来三次以后要等几秒。",
+  "summary_en": "In Cats in Place levels, restarting after a wrong cat now turns the board, and after three retries in a row there is a short wait."
 }
