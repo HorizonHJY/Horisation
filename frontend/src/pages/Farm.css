@@ -321,7 +321,7 @@
 .farm-shoot, .farm-ripples ellipse { opacity: 0; }
 /* Reduced motion stills everything drawn by the farm, transitions included: this page, the harvest flight and the plot menu (both portalled to <body>). SVG is animated in CSS only, never with SMIL, so this one rule covers it, also when the setting changes while the page is open. */
 @media (prefers-reduced-motion: reduce) {
-  .farm-page *, .farm-page *::before, .farm-page *::after, .farm-flight *, .farm-menu-backdrop, .farm-menu-backdrop *, .farm-menu-backdrop *::before, .farm-menu-backdrop *::after { animation: none !important; transition: none !important; }
+  .farm-page, .farm-page *, .farm-page *::before, .farm-page *::after, .farm-flight *, .farm-menu-backdrop, .farm-menu-backdrop *, .farm-menu-backdrop *::before, .farm-menu-backdrop *::after { animation: none !important; transition: none !important; }
 }
 /* Desktop: the scene takes the height the rest of the page leaves (--scene-rest, measured in FarmScene; 358px until then), and the field takes what the sky leaves, so every plot is on one screen, also with a banner or the guide above it or a bar below it. */
 @media (min-width: 1024px) {
