@@ -1,8 +1,8 @@
 {
-  "version": "1.1.76",
-  "display": "1.1.76",
-  "git_sha": "c19db3b7",
-  "released_at": "2027-01-02T17:18:35Z",
-  "summary_zh": "宠物店来了三只新猫：缅因、狸花和布偶，现在一共九只可以选。",
-  "summary_en": "Three new cats have moved into the pet shop: Maine Coon, Li Hua and Ragdoll, so there are now nine to choose from."
+  "version": "1.1.77",
+  "display": "1.1.77",
+  "git_sha": "8fa0ba17",
+  "released_at": "2027-01-02T17:31:07Z",
+  "summary_zh": "和好友聊天可以直接粘贴图片了，消息里的图片也能一键复制。",
+  "summary_en": "You can now paste a picture straight into a chat with a friend, and copy one out of a message."
 }
