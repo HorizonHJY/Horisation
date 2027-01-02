@@ -18,6 +18,7 @@ import { FriendHead, FriendPlots, visitState } from '../components/farm/FriendFa
 import FarmLog from '../components/farm/FarmLog'
 import PriceBoard from '../components/farm/PriceBoard'
 import { fieldPlots, fmtDuration, MAX_PLOTS, newsLines, secondsLeft, tutorialStep } from '../lib/farm'
+import { loadField } from '../lib/farmArt'
 import { ripePlots } from '../lib/farmHarvest'
 import { purchaseDone, purchaseToken } from '../lib/farmPurchase'
 import { createFarmSound } from '../lib/farmSound'
@@ -27,8 +28,8 @@ import './Farm.css'
 
 const TABS = ['my', 'warehouse', 'shop', 'prices', 'log']
 const READS = ['warehouse', 'prices', 'log'] // the tabs with a read of their own
-const SOUNDS = { plant: 'plant', harvest: 'harvest', harvest_all: 'harvest', steal_all: 'harvest', help: 'help', uproot: 'uproot', sell: 'sell' }
-const BATCHES = ['harvest_all', 'steal_all', 'help'] // one tap for a whole farm, answered in the bar under it
+const SOUNDS = { plant: 'plant', plant_all: 'plant', harvest: 'harvest', harvest_all: 'harvest', steal_all: 'harvest', help: 'help', uproot: 'uproot', sell: 'sell' }
+const BATCHES = ['plant_all', 'harvest_all', 'steal_all', 'help'] // one tap for a whole farm, answered in the bar under it
 const NEWS_KEY = 'farm.stolenSeen.v1' // the newest log row already told
 export default function Farm() {
   usePageTitle('nav.farm')
@@ -72,6 +73,7 @@ export default function Farm() {
   const read = useCallback(async (key, path = key) => {
     const version = versions.current[key] = (versions.current[key] || 0) + 1
     const result = await api.get(`/api/farm/${path}`)
+    if (result.ok && result.plots) await loadField(result.plots, (result.unlocked || []).map(crop => `icon-${crop}`))
     if (!alive.current || versions.current[key] !== version) return
     setFailures(prev => ({ ...prev, [key]: result.ok ? '' : errText(result, t) }))
     if (result.ok) setData(prev => ({ ...prev, [key]: result }))
@@ -169,6 +171,7 @@ export default function Farm() {
       let actionNotice
       if (result.ok) {
         if (Array.isArray(result.plots)) {
+          loadField(result.plots)
           versions.current.me = (versions.current.me || 0) + 1
           setData(prev => ({ ...prev, me: result }))
         }
@@ -185,6 +188,7 @@ export default function Farm() {
         if (action === 'sell') Object.assign(fx, { text: t('farm.sold', { n: result.coins_gained }), fromCoins: me.coins, toCoins: result.coins })
         // A batch says everything in its own summary; only the flight and the bump play.
         if (action === 'help') fx.slots = result.helped
+        else if (action === 'plant_all') Object.assign(fx, { action: 'plant', slots: result.planted })
         else if (isBatch) Object.assign(fx, { action: 'harvest', from: result.harvested || result.stolen })
         else if (result.farm_xp_awarded) fx.xp = t('farm.xp', { n: result.xp_delta })
         if (place.current === visiting && (fx.text || fx.xp || fx.from || fx.slots)) setEffect(fx)
@@ -301,7 +305,7 @@ export default function Farm() {
         {visiting ? <FriendHead farm={farm} name={remarks[visiting]} block={guest?.block} onHome={() => goTab('my')} /> : <h2 className="visually-hidden">{t('farm.tabs.my')}</h2>}
         <FarmScene now={now} orchard={pits.length > 0}>
           {!visiting ? <PlotGrid effect={effect} highlightSlot={step === 'plant' || step === 'harvest' ? tutorialPlot?.slot : null} plots={me.plots || []} now={now} busy={busy || !data.shop}
-            menuSlot={menuPlot ? menuSlot : null} pendingSlot={pendingSlot} onOpen={openMenu} locked={Math.max(0, MAX_PLOTS - fieldPlots(me.plots).length)} onLocked={() => goShop('plot')}
+            menuSlot={menuPlot ? menuSlot : null} pendingSlot={pendingSlot} onOpen={openMenu} onPlantAll={() => act('plant_all', {})} locked={Math.max(0, MAX_PLOTS - fieldPlots(me.plots).length)} onLocked={() => goShop('plot')}
             pits={pits} onLockedPit={pit => setNotice(t('farm.pit.lockedNotice', { level: pit.level, crop: pit.crops.map(crop => t(`farm.crop.${crop}`)).join(' / ') }))} />
             : farm ? <FriendPlots key={visiting} farm={farm} pits={pits} now={now} busy={busy} effect={effect} />
             // Wild land of the same size, so nothing around the scene moves while the farm loads.
@@ -312,7 +316,7 @@ export default function Farm() {
         {visiting ? <div className="farm-bar farm-bar--visit">{farm && <VisitBar {...guest} cap={farm.steal_cap} note="farm-steal-note" busy={busy} result={batchOf('steal_all', 'help')}
             onSteal={() => act('steal_all', { owner: visiting })} onHelp={() => act('help', { owner: visiting })} onSell={goWarehouse} />}</div>
           : <div className="farm-bar">
-            <HarvestAll count={ripePlots(me.plots, now).length} busy={busy} result={batchOf('harvest_all')} free={me.warehouse_cap - me.warehouse_count} onHarvest={() => act('harvest_all', {})} onSell={goWarehouse} />
+            <HarvestAll count={ripePlots(me.plots, now).length} busy={busy} result={batchOf('plant_all', 'harvest_all')} free={me.warehouse_cap - me.warehouse_count} onHarvest={() => act('harvest_all', {})} onSell={goWarehouse} />
             <p className="farm-hint farm-scene-note">{t('farm.fertilizerOwned', { n: me.items?.fertilizer })}</p>
           </div>}
         {!visiting && failures.shop && unavailable('shop')}

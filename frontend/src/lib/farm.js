@@ -73,7 +73,7 @@ export function growthInfo(plot, now = Date.now()) {
   return { stage: stages[index].key, index, next: next.key, secondsToNext, secondsToRipe, progress, checking: secondsToRipe === 0, mature }
 }
 
-/** The art stage CropArt should draw for a plot. */
+/** The growth stage of a plot as the page names it. */
 export function artStage(plot, now = Date.now()) {
   if (!plot?.crop) return plot?.state === 'withered_cleared' ? 'withered' : 'seed'
   return growthInfo(plot, now).stage

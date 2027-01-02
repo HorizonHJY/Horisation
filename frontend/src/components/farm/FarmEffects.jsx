@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Coins, PartyPopper, Sparkles } from 'lucide-react'
+import { plantArt } from '../../lib/farmArt'
 import CropArt from './CropArt'
 
 // The accessible status is owned by Farm; these are decorations of that response.
 export default function FarmEffects({ effect, plot = false }) {
   if (!effect || (!plot && !effect.text && !effect.xp)) return null
   return <div key={effect.id} className={`farm-fx farm-fx--${plot ? 'plot' : 'banner'} farm-fx--${effect.action}`} aria-hidden="true">
-    {plot && effect.action === 'uproot' && effect.crop && <><CropArt crop={effect.crop} size={72} stage="growing" ground={false} /><span className="farm-dirt">{[0, 1, 2, 3, 4, 5].map(n => <i key={n} style={{ '--n': n }} />)}</span></>}
+    {plot && effect.action === 'uproot' && effect.crop && <><img src={plantArt(effect.crop, 'growing')} alt="" /><span className="farm-dirt">{[0, 1, 2, 3, 4, 5].map(n => <i key={n} style={{ '--n': n }} />)}</span></>}
     {plot && effect.action === 'help' && <span className="farm-feed">{[0, 1, 2, 3, 4, 5, 6, 7].map(n => <i key={n} style={{ '--n': n }} />)}</span>}
     {effect.action === 'sell' && <div className="farm-coin-burst">{[0, 1, 2, 3, 4].map(n => <Coins key={n} size={24} style={{ '--coin': n }} />)}</div>}
     {effect.text && <strong>{effect.text}</strong>}
@@ -36,7 +37,7 @@ export function HarvestFlight({ effect }) {
   // The path belongs to one effect; a cleared or newer effect must not reuse it.
   if (!flight || flight.id !== effect?.id) return null
   return createPortal(<div key={effect.id} className="farm-flight" aria-hidden="true" style={{ left: 0, top: 0 }}>
-    {flight.paths.map((path, n) => <span key={n} style={{ left: path.x - 22, top: path.y - 22, '--n': n, '--dx': `${path.dx}px`, '--dy': `${path.dy}px` }}><CropArt crop={path.crop} size={44} ground={false} /></span>)}
+    {flight.paths.map((path, n) => <span key={n} style={{ left: path.x - 22, top: path.y - 22, '--n': n, '--dx': `${path.dx}px`, '--dy': `${path.dy}px` }}><CropArt crop={path.crop} size={44} /></span>)}
   </div>, document.body)
 }
 
@@ -46,7 +47,7 @@ export function Celebration({ celebration }) {
   return <div key={celebration.id} className="farm-celebrate" aria-hidden="true">
     <span className="farm-confetti">{Array.from({ length: 10 }, (_, n) => <i key={n} style={{ '--n': n }} />)}</span>
     <PartyPopper size={22} />
-    {celebration.crops.slice(0, 3).map(crop => <CropArt key={crop} crop={crop} size={40} ground={false} />)}
+    {celebration.crops.slice(0, 3).map(crop => <CropArt key={crop} crop={crop} size={40} />)}
     <strong>{celebration.text}</strong>
   </div>
 }

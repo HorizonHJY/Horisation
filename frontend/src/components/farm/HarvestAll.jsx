@@ -44,13 +44,16 @@ function BatchBar({ buttons, busy, result, lines, full, onSell }) {
 export const cropList = (crops, t) => crops.map(({ crop, n }) => t('farm.harvestAll.item', { n, crop: t(`farm.crop.${crop}`) })).join(t('farm.fx.listJoin'))
 const xpNote = (result, t) => result.farm_xp_awarded ? ` · ${t('farm.xp', { n: result.xp_delta })}` : ''
 
-// Every ripe plot of your own: what came in, what stayed and why.
+// Every ripe plot of your own: what came in, what stayed and why. A long press on the field answers here too.
 export default function HarvestAll({ count, busy, result, free, onHarvest, onSell }) {
   const { t } = useI18n()
   const reason = (code, space) => code === 'WAREHOUSE_FULL' && space > 0 ? t('farm.harvestAll.noRoom', { n: space }) : t(`errors.${code}`)
   const lines = []
   let full = false
-  if (result?.ok) {
+  if (result?.ok && result.action === 'plant_all') {
+    lines.push(t('farm.plantAll.done', { count: result.planted.length, crop: t(`farm.crop.${result.crop}`), cost: result.cost }))
+    if (result.skipped.length) lines.push(t('farm.plantAll.skipped', { count: result.skipped.length }))
+  } else if (result?.ok) {
     const { plots, crops, skipped } = harvestSummary(result)
     lines.push(t('farm.harvestAll.done', { count: plots, crops: cropList(crops, t) }) + xpNote(result, t))
     for (const { code, count: left } of skipped) lines.push(t('farm.harvestAll.skipped', { count: left, reason: reason(code, free) }))

@@ -61,6 +61,13 @@ async function setup(context, lang, tutorial = false, role = 'horizon') {
     await new Promise(r=>setTimeout(r,160))
     if (endpoint === 'plant' && failPlant) { failPlant=false; return reply({ok:false,code:'PIT_WRONG_CROP'},400) }
     if (endpoint === 'plant') { const at=me.plots.findIndex(p=>p.slot===body.slot); me.plots[at]={...plot(body.slot,body.crop,'growing',tutorial?{planted_at:iso(0),ready_at:iso(60000),seconds_to_ready:60}:{}),...(me.plots[at].kind?{kind:me.plots[at].kind}:{})}; crops.find(c=>c.slug===body.crop).planted_now++; return reply({...me,planted:me.plots[at]}) }
+    if (endpoint === 'plant_all') {
+      const empty=me.plots.filter(p=>!p.crop&&!p.kind),sown=empty.slice(0,me.coins)   // wheat, one coin a plot
+      if (!sown.length) return reply({ok:false,...(empty.length?{code:'INSUFFICIENT_COINS',params:{need:1,have:0}}:{code:'PLOT_NOT_EMPTY'})},empty.length?402:400)
+      for (const p of sown) me.plots[me.plots.indexOf(p)]=plot(p.slot,'wheat','growing',{planted_at:iso(0),ready_at:iso(7200000),soil:p.soil})
+      me.coins-=sown.length
+      return reply({...me,crop:'wheat',planted:sown.map(p=>p.slot),cost:sown.length,skipped:empty.slice(sown.length).map(p=>({slot:p.slot,code:'INSUFFICIENT_COINS'}))})
+    }
     if (endpoint === 'upgrade_plot') {
       const current=me.plots[body.slot],level=(current.soil||0)+1
       if (level!==body.soil+1) return reply({ok:false,code:'PLOT_CHANGED'},409)
@@ -364,7 +371,7 @@ async function run(lang,width,theme) {
     for (const [i, [slug]] of cropRows.entries()) {
       const row = page.locator(`.farm-prices tr[data-crop="${slug}"]`)
       assert.ok((await row.locator('th').innerText()).includes(T.crop[slug]))
-      assert.equal(await row.locator('svg').count(), 1)
+      assert.equal(await row.locator('.farm-crop').count(), 1)
       const previous = i === 0 ? 1 : i === 1 ? 1 : i + 2
       assert.deepEqual(await row.locator('td').allTextContents(), [String(i+1), String(previous), i === 0 ? '—' : `${i === 1 ? '↑' : '↓'} ${(Math.abs(i+1-previous)/previous*100).toFixed(1)}%`])
     }
@@ -837,10 +844,8 @@ async function soilCase() {
       mock.setTwelve();for (let i=0;i<12;i++) mock.setPlot(i,plot(i,i%4===3?'carrot':i%4===1?'wheat':null,i%4===3?'ripe':i%4===1?'growing':'empty',{soil:Math.floor(i/3)}));mock.setCoins(10500)
       await page.reload({waitUntil:'networkidle'})
       assert.deepEqual(await page.locator('.farm-land[data-soil]').evaluateAll(els=>els.map(e=>Number(e.dataset.soil))),[0,0,0,1,1,1,2,2,2,3,3,3])
-      const browns=await page.locator('.farm-land[data-soil]').evaluateAll(els=>els.map(e=>e.querySelector('.farm-soil rect').getAttribute('fill')))
-      assert.deepEqual(browns.map(c=>browns.indexOf(c)),[0,0,0,3,3,3,6,6,6,9,9,9],`${tag}: one brown per level ${browns}`)
-      const light=[0,3,6,9].map(i=>parseInt(browns[i].slice(1,3),16)+parseInt(browns[i].slice(3,5),16)+parseInt(browns[i].slice(5,7),16))
-      assert.ok(light.every((n,i)=>!i||n<light[i-1]*.85),`${tag}: each level is clearly darker ${light}`)
+      const browns=await page.locator('.farm-land[data-soil]').evaluateAll(els=>els.map(e=>e.querySelector('.farm-soil').getAttribute('src')))
+      assert.deepEqual(browns.map(c=>browns.indexOf(c)),[0,0,0,3,3,3,6,6,6,9,9,9],`${tag}: one picture per level ${browns}`)
       await page.screenshot({path:path.join(out,`${tag}.png`)})
       // A growing crop: the first tap explains, a double tap is one tap, the second pays once.
       await openPlot(page,1)
@@ -886,6 +891,57 @@ async function soilCase() {
       await page.keyboard.press('Escape');await menu(page).waitFor({state:'detached'})
       assert.deepEqual(errors,[])
       console.log('PASS soil',lang,width,theme)
+    } finally { await context.close() }
+  }
+}
+// A long press on empty ground sows all of it: finger, mouse and Shift+Enter. A tap, a scroll and a planted plot stay what they were.
+async function holdCase() {
+  for (const width of [390,1440]) for (const theme of ['light','dark']) {
+    const touch=width===390,context=await browser.newContext({viewport:{width,height:touch?844:1000},hasTouch:touch,isMobile:touch,reducedMotion:'reduce'})
+    try {
+      const mock=await setup(context,'zh'),T=zh.farm,tag=`hold-${width}-${theme}`,t=(key,vars)=>translate('zh',key,vars)
+      const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));await quietInit(page,'zh')
+      await page.addInitScript(theme=>{localStorage.setItem('theme',theme);localStorage.setItem('farm.stolenSeen.v1:hidden_owner','9')},theme)
+      mock.setTwelve();for (let i=0;i<12;i++) mock.setPlot(i,i<4?plot(i,['carrot','wheat','corn','sunflower'][i],i%2?'growing':'ripe'):plot(i,null,'empty',{soil:i%4}));mock.setCoins(6)
+      await page.goto(server.base+'/farm',{waitUntil:'networkidle'})
+      const land=slot=>page.locator(`.farm-land[data-slot="${slot}"]`),sent=()=>mock.requests.filter(r=>r.endpoint==='plant_all').length
+      const empty=()=>page.locator('.farm-land[data-state="empty"]').count(),settled=()=>page.waitForFunction(()=>document.querySelector('.farm-panel')?.getAttribute('aria-busy')==='false')
+      const answer=text=>page.waitForFunction(text=>document.querySelector('.farm-harvest-all [role="status"]')?.innerText.replace(/\n+/g,'|')===text,text)
+      await land(0).waitFor()
+      const cdp=touch?await context.newCDPSession(page):null
+      // `to` moves the finger while it is down; the press ends after `ms`.
+      const press=async (slot,ms,to)=>{
+        await land(slot).evaluate(e=>e.scrollIntoView({block:'center'}))
+        const b=await land(slot).boundingBox(),x=b.x+b.width/2,y=b.y+b.height/2
+        const at=(type,y)=>touch?cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]}):type==='touchStart'?page.mouse.move(x,y).then(()=>page.mouse.down()):type==='touchMove'?page.mouse.move(x,y):page.mouse.up()
+        await at('touchStart',y);if(to)for(let n=1;n<=6;n++)await at('touchMove',y+to*n/6)
+        await page.waitForTimeout(ms);await at('touchEnd',y+(to||0))
+      }
+      await page.screenshot({path:path.join(out,`${tag}-before.png`),fullPage:true})
+      await press(5,80);await menu(page).waitFor();await page.keyboard.press('Escape');await menu(page).waitFor({state:'detached'})
+      await press(5,700,60);await page.waitForTimeout(200)
+      if (await menu(page).count()) {await page.keyboard.press('Escape');await menu(page).waitFor({state:'detached'})}
+      if(touch){ // two fingers down: a pinch, not a press
+        const b=await land(5).boundingBox(),one={id:0,x:b.x+b.width/2,y:b.y+b.height/2}
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[one]});await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[one,{id:1,x:one.x,y:one.y-200}]})
+        await page.waitForTimeout(700);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+      }
+      assert.equal(sent(),0,`${tag}: no tap, moving finger or pinch plants`);assert.equal(await empty(),8);assert.equal(await menu(page).count(),0)
+      await press(5,700)
+      await answer([t('farm.plantAll.done',{count:6,crop:T.crop.wheat,cost:6}),t('farm.plantAll.skipped',{count:2})].join('|'));await settled()
+      assert.equal(sent(),1,`${tag}: one press, one request`);assert.equal(await empty(),2);assert.equal(await menu(page).count(),0,`${tag}: letting go does not open the menu`)
+      assert.equal(await page.evaluate(()=>String(getSelection())),'',`${tag}: nothing is selected`)
+      await layout(page,tag);await page.screenshot({path:path.join(out,`${tag}-short.png`),fullPage:true})
+      await press(10,700);await answer(t('errors.INSUFFICIENT_COINS',{need:1,have:0}));await settled();assert.equal(await empty(),2)
+      mock.setCoins(5000)
+      await land(10).locator('.farm-plot-tap').focus();await page.keyboard.down('Shift');await page.keyboard.down('Enter');await page.keyboard.down('Enter');await page.keyboard.up('Enter');await page.keyboard.up('Shift') // held: the second down is a repeat
+      await answer(t('farm.plantAll.done',{count:2,crop:T.crop.wheat,cost:2}));await settled()
+      assert.equal(sent(),3);assert.equal(await empty(),0);assert.equal(await menu(page).count(),0)
+      assert.equal(await page.evaluate(()=>document.activeElement?.closest('.farm-land')?.dataset.slot),'10',`${tag}: focus stays on the plot`)
+      await page.evaluate(()=>{document.activeElement.blur();scrollTo(0,0)});await page.screenshot({path:path.join(out,`${tag}-after.png`),fullPage:true})
+      await press(0,700);await menu(page).waitFor();assert.equal(sent(),3,`${tag}: a planted plot has no long press`)
+      assert.deepEqual(errors,[])
+      console.log('PASS hold',width,theme)
     } finally { await context.close() }
   }
 }
@@ -1048,6 +1104,6 @@ async function memberGate() {
 }
 // FARM_ONLY=zh-390-dark runs one combination while iterating; the gate is the full matrix.
 const only=process.env.FARM_ONLY
-try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){if(only&&only!==`${lang}-${width}-${theme}`)continue;await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} if(!only||only==='soil')await soilCase(); if(!only||only==='phases')await phases(); if(!only||only==='fit')await fitCase(); if(!only||only==='focus')await focusCase(); if(!only||only==='pits')await pitCase(); if(!only||only==='still')await stillCase(); if(!only||only==='motion')await motionCase(); if(!only||only==='narrow')await narrowCases(); if(!only||only==='rest'){await skipGuide(); await uprootGuide(); await priceRefresh(); await purchaseRetry(); await memberGate()} }
+try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){if(only&&only!==`${lang}-${width}-${theme}`)continue;await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} if(!only||only==='soil')await soilCase(); if(!only||only==='hold')await holdCase(); if(!only||only==='phases')await phases(); if(!only||only==='fit')await fitCase(); if(!only||only==='focus')await focusCase(); if(!only||only==='pits')await pitCase(); if(!only||only==='still')await stillCase(); if(!only||only==='motion')await motionCase(); if(!only||only==='narrow')await narrowCases(); if(!only||only==='rest'){await skipGuide(); await uprootGuide(); await priceRefresh(); await purchaseRetry(); await memberGate()} }
 finally { await browser.close();await server.stop();await fs.writeFile(path.join(out,'report.json'),JSON.stringify(reports,null,2)+'\n');await fs.writeFile(path.join(out,'layout-report.json'),JSON.stringify(layoutReports,null,2)+'\n');await fs.writeFile(path.join(out,'menu-report.json'),JSON.stringify(menuReports,null,2)+'\n');await fs.writeFile(path.join(out,'tutorial-report.json'),JSON.stringify(tutorialReports,null,2)+'\n') }
-console.log(`${reports.length}/8 farm UI combinations and ${tutorialReports.length}/8 full tutorials passed; 1 motion-on case, 2 narrow-phone menu cases, 6 soil cases, skip/reload and uproot guide cases, 2 price retry/poll cases, 2 lost-answer purchases and 6 member/guest gates passed; screenshots: ${path.relative(process.cwd(),out)}`)
+console.log(`${reports.length}/8 farm UI combinations and ${tutorialReports.length}/8 full tutorials passed; 1 motion-on case, 2 narrow-phone menu cases, 6 soil cases, 4 long-press cases, skip/reload and uproot guide cases, 2 price retry/poll cases, 2 lost-answer purchases and 6 member/guest gates passed; screenshots: ${path.relative(process.cwd(),out)}`)

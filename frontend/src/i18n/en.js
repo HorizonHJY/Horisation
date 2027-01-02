@@ -4471,6 +4471,7 @@ const en = {
       "skipped_one": "{count} ripe plot was left. {reason}",
       "skipped_other": "{count} ripe plots were left. {reason}"
     },
+    "plantAll": { "done_one": "Planted {count} plot: {crop} · {cost} coins", "done_other": "Planted {count} plots: {crop} · {cost} coins", "skipped_one": "{count} plot is still empty: not enough coins.", "skipped_other": "{count} plots are still empty: not enough coins." },
     "stealAll": { "button": "Steal all", "done": "Took {n}: {crops}" },
     "helpAll": { "button": "Fertilize all", "done_one": "Fertilized {count} plot, {percent}% faster", "done_other": "Fertilized {count} plots, {percent}% faster each" },
     "news": { "steal_one": "{who} took {count} crop", "steal_other": "{who} took {count} crops", "help_one": "{who} fertilized {count} plot", "help_other": "{who} fertilized {count} plots", "many": "{n} friends" },
