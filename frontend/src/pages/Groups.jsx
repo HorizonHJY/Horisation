@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
-import { Chips, SearchBox } from '../components/ModuleShell'
+import { Chips, SearchBox, TabBar } from '../components/ModuleShell'
 import { api } from '../api'
 import { useAuth, useNotifications } from '../App'
 import { useI18n } from '../i18n'
@@ -366,10 +366,18 @@ function JoinPanel({ group, onJoined, onRequested, onError }) {
 }
 
 // ── Invite friends ────────────────────────────────────────────────────────
+const ASK_OVER = 50                    // members; a bigger group asks first unless told otherwise
+/** How friends get in, by way: what is posted for each, and what is said after. */
+const WAYS = {
+  direct: { post: u => ['members', { username: u }], done: 'groups.room.directDone' },
+  ask:    { post: u => ['invites', { to: [u] }],     done: 'groups.room.inviteDone' },
+}
+
 function InviteFriendsModal({ detail, onClose, onInvited, showToast }) {
   const { t, fmt } = useI18n()
   const [friends, setFriends] = useState([])
   const [selected, setSelected] = useState([])
+  const [way, setWay] = useState(detail.member_count > ASK_OVER ? 'ask' : 'direct')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -397,12 +405,13 @@ function InviteFriendsModal({ detail, onClose, onInvited, showToast }) {
     setError('')
     let invited = 0
     for (const friend of chosen) {
-      const d = await api.post(`/api/groups/${detail.id}/members`, { username: friend.username })
+      const [path, body] = WAYS[way].post(friend.username)
+      const d = await api.post(`/api/groups/${detail.id}/${path}`, body)
       if (d.ok) invited++
     }
     await onInvited()
     setBusy(false)
-    showToast(t('groups.room.inviteDone', {
+    showToast(t(WAYS[way].done, {
       n: fmt.number(invited), skipped: fmt.number(chosen.length - invited),
     }), invited ? 'success' : 'danger')
     if (invited) onClose()
@@ -425,6 +434,9 @@ function InviteFriendsModal({ detail, onClose, onInvited, showToast }) {
             ) : !error && eligible.length === 0 ? (
               <div className="gr-empty" role="status">{t('groups.room.inviteEmpty')}</div>
             ) : (
+              <>
+              <TabBar name="invite-way" className="mb-3" label={t('groups.room.inviteTitle')} value={way} onChange={setWay} disabled={busy}
+                      tabs={Object.keys(WAYS).map(key => ({ key, label: t(`groups.invite.way.${key}`) }))} />
               <ul className="gr-member-list">
                 {eligible.map(friend => {
                   const name = displayNameOr(nameForMe(friend), t('common.member'))
@@ -442,6 +454,7 @@ function InviteFriendsModal({ detail, onClose, onInvited, showToast }) {
                   )
                 })}
               </ul>
+              </>
             )}
           </div>
           <div className="modal-footer">
@@ -449,7 +462,7 @@ function InviteFriendsModal({ detail, onClose, onInvited, showToast }) {
               {t('common.cancel')}
             </button>
             <button type="submit" className="btn btn-primary" disabled={loading || busy || chosen.length === 0}>
-              {busy ? t('common.sending') : t('groups.room.inviteSubmit')}
+              {busy ? t('common.sending') : t(`groups.invite.way.${way}`)}
             </button>
           </div>
         </form>

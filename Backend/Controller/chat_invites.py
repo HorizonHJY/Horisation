@@ -1,9 +1,9 @@
 """
 chat_invites.py
 Ask friends into something you are in, through the chat: a game room
-(`game_invite_controller`), a bill (`bill_controller`). The one way an invite
-card is sent; each feature keeps its own route, its own rules about who may
-ask, and its own card.
+(`game_invite_controller`), a bill (`bill_controller`), a group
+(`groups_controller`). The one way an invite card is sent; each feature keeps
+its own route, its own rules about who may ask, and its own card.
 """
 from datetime import datetime, timedelta
 

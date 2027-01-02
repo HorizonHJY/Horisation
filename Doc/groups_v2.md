@@ -20,7 +20,7 @@ All routes below are relative to `/api/groups`, require login, and retain `{ok: 
 - `GET /:gid/preview`: `{group}`. `my_status` priority: member, pending, full, none. `join_policy` distinguishes invite-only cards from joinable cards.
 - `PUT /:gid`: owner-only partial settings; the same fields as create. `description` ≤500, `recruit` ≤200, name 1–50. Empty description/recruit clears them; `max_members: null` removes capacity.
 - `POST /:gid/cover`: owner-only multipart field `cover`; JPEG/PNG ≤5 MB, shared marketplace validation; R2 prefix `groups`. `DELETE` clears it. Replacement stores the new key before best-effort cleanup of the old object. Failed DB replacement cleans up the newly uploaded object.
-- `POST /:gid/join`: optional `{message}` ≤200. Open groups admit directly; request groups create pending; invite-only returns 403, full/duplicate returns 409. Returns `{my_status, request?}`. Already-member calls are idempotent.
+- `POST /:gid/join`: optional `{message}` ≤200. Open groups admit directly; request groups create pending; invite-only returns 403, full/duplicate returns 409. Someone the owner invited is admitted whatever the visibility or policy (`POST /:gid/invites`, see `groups.md`). Returns `{my_status, request?}`. Already-member calls are idempotent.
 - `DELETE /:gid/join`: withdraw caller's pending request, returning `{my_status: "none"}`.
 - `GET /:gid/requests`: owner-only `{requests}` pending list, including `display_name` and `avatar_url`.
 - `POST /:gid/requests/:rid`: owner-only `{action: "accept" | "decline"}`, returns `{request}`. Accepted requests emit a persisted `kind=system` join message. Requests cannot be decided under another group's ID.

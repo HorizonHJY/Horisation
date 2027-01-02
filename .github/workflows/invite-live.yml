@@ -1,0 +1,84 @@
+# Invites into a group or onto a bill, for real: the Flask app, the built page
+# and several people signed in at once. Screenshots are kept for two weeks to
+# look at before a merge.
+name: Chat invites, live
+on:
+  pull_request:
+    paths:
+      - Backend/Controller/chat_invites.py
+      - Backend/Controller/groups_controller.py
+      - Backend/Controller/bill_controller.py
+      - Backend/Controller/market_db.py
+      - frontend/src/components/*Invite*
+      - frontend/src/pages/Groups.*
+      - frontend/src/pages/Friends.jsx
+      - frontend/tests/*invite-live*
+      - frontend/tests/group-invite-check.mjs
+      - frontend/tests/live-server.py
+      - .github/workflows/invite-live.yml
+permissions:
+  contents: read
+jobs:
+  invite:
+    name: ${{ matrix.width }}, ${{ matrix.theme }}, ${{ matrix.lang }}, ${{ matrix.browser }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { width: 390, theme: light, lang: zh, browser: chromium }
+          - { width: 390, theme: dark, lang: zh, browser: chromium }
+          - { width: 1440, theme: light, lang: zh, browser: chromium }
+          - { width: 1440, theme: dark, lang: zh, browser: chromium }
+          - { width: 390, theme: light, lang: en, browser: webkit }
+    defaults:
+      run:
+        shell: bash   # with pipefail
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Build the page
+        working-directory: frontend
+        run: npm ci && ./node_modules/.bin/vite build
+      - name: Prepare the browser and Chinese fonts
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps ${{ matrix.browser }}
+          sudo apt-get install -y fonts-noto-cjk fonts-noto-color-emoji
+      - name: Invite friends into a group, then onto a bill
+        env:
+          RI_WIDTH: ${{ matrix.width }}
+          RI_THEME: ${{ matrix.theme }}
+          RI_LANG: ${{ matrix.lang }}
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
+          export TEST_URL=http://127.0.0.1:5411 RI_ACCOUNTS="$RUNNER_TEMP/accounts.json" SHOT_DIR="$RUNNER_TEMP/live"
+          mkdir -p "$SHOT_DIR"
+          python frontend/tests/live-server.py "$RI_ACCOUNTS" 60 5411 > "$RUNNER_TEMP/server.log" 2>&1 &
+          trap 'kill $!' EXIT
+          curl --retry 40 --retry-connrefused --retry-delay 1 -fsS "$TEST_URL" > /dev/null
+          node frontend/tests/group-invite-live.mjs
+          SHOT_DIR="$SHOT_DIR/bill" node frontend/tests/bill-invite-live.mjs
+      - name: The friend picker and the group room, mocked
+        if: matrix.browser == 'chromium' && matrix.theme == 'light' && matrix.width == 390   # it covers every width and language
+        run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
+          # The full Chromium: the headless shell crashes on a second navigation (frontend/tests/README.md).
+          export CHROME_PATH="$(node -e 'import(process.argv[1]).then(p => console.log(p.chromium.executablePath()))' "$PLAYWRIGHT_MODULE")"
+          node frontend/tests/group-invite-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: invites-${{ matrix.width }}-${{ matrix.theme }}-${{ matrix.lang }}-${{ matrix.browser }}
+          path: ${{ runner.temp }}/live
+          retention-days: 14

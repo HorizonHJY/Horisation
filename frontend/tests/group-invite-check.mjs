@@ -84,7 +84,7 @@ try {
       assert.equal(await choices.count(), 2, 'owner and existing member must be filtered')
       assert.ok((await modal.innerText()).includes(dict.common.member), 'blank name has neutral fallback')
       for (const friend of friends) assert.ok(!(await modal.innerText()).includes(friend.username), 'username leaked')
-      const submit = modal.getByRole('button', { name: dict.groups.room.inviteSubmit })
+      const submit = modal.getByRole('button', { name: dict.groups.invite.way.direct })
       assert.equal(await submit.isDisabled(), true)
       await choices.nth(0).check()
       await choices.nth(1).check()
@@ -96,7 +96,7 @@ try {
       await modal.waitFor({ state: 'hidden' })
       assert.deepEqual(posts, ['friend-private-a', 'friend-private-b'])
       assert.equal(group.member_count, 3)
-      const expectedToast = dict.groups.room.inviteDone.replace('{n}', '1').replace('{skipped}', '1')
+      const expectedToast = dict.groups.room.directDone.replace('{n}', '1').replace('{skipped}', '1')
       assert.equal(await page.locator('.app-toast').innerText(), expectedToast)
       assert.ok(detailReads >= 2, 'detail did not refresh after inviting')
 
