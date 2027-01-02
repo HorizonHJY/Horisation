@@ -71,7 +71,11 @@ jobs:
           SHOT_DIR="$SHOT_DIR/bill" node frontend/tests/bill-invite-live.mjs
       - name: The friend picker and the group room, mocked
         if: matrix.browser == 'chromium' && matrix.theme == 'light' && matrix.width == 390   # it covers every width and language
-        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" node frontend/tests/group-invite-check.mjs
+        run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
+          # The full Chromium: the headless shell crashes on a second navigation (frontend/tests/README.md).
+          export CHROME_PATH="$(node -e 'import(process.argv[1]).then(p => console.log(p.chromium.executablePath()))' "$PLAYWRIGHT_MODULE")"
+          node frontend/tests/group-invite-check.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

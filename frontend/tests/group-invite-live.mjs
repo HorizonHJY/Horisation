@@ -18,7 +18,8 @@ const newGroup = async more => (await host.call('POST', '/api/groups', { name, v
 const names = async gid => (await host.call('GET', `/api/groups/${gid}`)).group.members.map(m => m.username)
 const dialog = host.page.getByRole('dialog')
 const way = key => dialog.locator('.radio', { hasText: t.invite.way[key] })
-const chosen = () => dialog.locator('.radio:has(input:checked)').innerText()
+const text = async el => (await el.innerText()).trim()   // WebKit keeps the line breaks around a label
+const chosen = () => text(dialog.locator('.radio:has(input:checked)'))
 const pick = async gid => {
   await host.page.goto(`${base}/friends?g=${gid}`)
   await host.page.locator('.fr-compose').waitFor()
@@ -35,7 +36,7 @@ const send = async () => {
   await dialog.locator('button[type=submit]').click()
   await dialog.waitFor({ state: 'detached' })
   await host.page.locator('.app-toast').waitFor()
-  return host.page.locator('.app-toast').innerText()
+  return text(host.page.locator('.app-toast'))
 }
 const said = (key, n) => t.room[key].replace('{n}', n).replace('{skipped}', 0)
 const card = p => p.page.locator('.invite-card').last()
@@ -52,7 +53,7 @@ assert.equal(await chosen(), t.invite.way.direct)
 assert.ok((await way('ask').boundingBox()).height >= 40, 'the choice is big enough to tap')
 await tick(gid, one, two)
 await shot(host, '01-direct'); await wide(host, 'picker')
-assert.equal(await dialog.locator('button[type=submit]').innerText(), t.invite.way.direct)
+assert.equal(await text(dialog.locator('button[type=submit]')), t.invite.way.direct)
 assert.equal(await send(), said('directDone', 2))
 assert.deepEqual((await names(gid)).sort(), [host, one, two].map(p => p.username).sort())
 ok('added directly, they are in at once')
