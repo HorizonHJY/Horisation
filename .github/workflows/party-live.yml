@@ -38,6 +38,8 @@ jobs:
           - { game: cat-king, players: 6, lang: zh }
           - { game: cat-king, players: 10, lang: zh }
           - { game: cheese-thief, players: 5, lang: zh }
+          - { game: cheese-thief, players: 6, lang: zh, advanced: 1 }
+          - { game: cheese-thief, players: 8, lang: en, advanced: 1 }
     defaults:
       run:
         shell: bash   # with pipefail
@@ -65,6 +67,8 @@ jobs:
           GAME: ${{ matrix.game }}
           PLAYERS: ${{ matrix.players }}
           CK_LANG: ${{ matrix.lang }}
+          CT_LANG: ${{ matrix.lang }}
+          CT_ADVANCED: ${{ matrix.advanced }}
         run: |
           export PLAYWRIGHT_MODULE="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
           export CHROME_PATH="$(node -e 'import(process.argv[1]).then(p => console.log(p.chromium.executablePath()))' "$PLAYWRIGHT_MODULE")"

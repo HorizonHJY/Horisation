@@ -48,11 +48,12 @@ def lobby(n):
     return code, names
 
 
-def rig(code, thief, dice, fallback=None):
+def rig(code, thief, dice, fallback=None, scapegoat=None):
     """Replace the random deal with a known one."""
     with ct_db.Session() as s:
         room = s.get(ct_db.CTRoom, code)
         room.thief = thief
+        room.scapegoat = scapegoat
         others = [u for u in dice if u != thief]
         room.fallback_json = json.dumps(fallback if fallback is not None else others)
         for p in s.query(ct_db.CTPlayer).filter_by(room_code=code).all():
@@ -62,12 +63,12 @@ def rig(code, thief, dice, fallback=None):
         s.commit()
 
 
-def game(n, thief, dice, fallback=None):
+def game(n, thief, dice, fallback=None, scapegoat=None):
     """A started round with a rigged deal. `dice` is a list in seat order."""
     code, names = lobby(n)
     _, err = ct_db.start_game(code, names[0], now=T0)
     assert err is None
-    rig(code, thief, dict(zip(names, dice)), fallback)
+    rig(code, thief, dict(zip(names, dice)), fallback, scapegoat)
     return code, names
 
 
@@ -200,8 +201,8 @@ def test_early_vote_and_early_result_only_move_boundaries_earlier():
 def test_defaults_and_limits_come_from_one_table(db):
     code, _ = lobby(4)
     st = see(code, 'bo', T0)                              # everybody sees them, not only the host
-    assert st['settings'] == {'hour': 5, 'discuss': 300, 'vote': 30}
-    assert st['limits'] == rules.SETTINGS
+    assert st['settings'] == {'hour': 5, 'discuss': 300, 'vote': 30, 'advanced': 0}
+    assert st['limits'] == rules.limits(4)
     assert st['limits']['hour'] == {'min': 5, 'max': 30, 'step': 5, 'default': 5}
     assert st['limits']['discuss'] == {'min': 120, 'max': 600, 'step': 60, 'default': 300}
     assert st['limits']['vote'] == {'min': 15, 'max': 60, 'step': 15, 'default': 30}
@@ -212,6 +213,7 @@ def test_defaults_and_limits_come_from_one_table(db):
     {'hour': 4}, {'hour': 31}, {'discuss': 119}, {'discuss': 601}, {'vote': 14}, {'vote': 61},
     {'hour': 15.5}, {'hour': '20'}, {'hour': True}, {'hour': None}, {'nap': 20}, {},
     {'hour': 20, 'vote': 500}, 'fast', None, [20],
+    {'advanced': 2}, {'advanced': -1}, {'advanced': True},
 ])
 def test_settings_outside_the_limits_are_refused_whole(db, changes):
     code, _ = lobby(4)
@@ -270,7 +272,7 @@ def test_settings_stay_for_the_next_round(db):
     end = vote_time(code) + 100
     _, err = ct_db.play_again(code, 'ann', now=end)
     assert err is None
-    assert see(code, 'bo', end)['settings'] == {'hour': 25, 'discuss': 300, 'vote': 45}
+    assert see(code, 'bo', end)['settings'] == {'hour': 25, 'discuss': 300, 'vote': 45, 'advanced': 0}
     st, _ = ct_db.start_game(code, 'ann', now=end + 5)
     assert st['config']['durations']['hour'] == 25 and st['config']['durations']['vote'] == 45
 
@@ -507,6 +509,21 @@ def test_a_room_joined_while_an_older_version_ran_is_repaired_at_the_next_boot(d
     assert seats(see(code, 'ann', T0)) == {'ann': 1, 'bo': 2, 'cy': 3, 'di': 4}
     assert looks(see(code, 'ann', T0)) == {'ann': 0, 'bo': 9, 'cy': 18, 'di': 27}
     assert seats(see(other, 'ann', T0))['ann'] == 8                      # nobody else moves
+
+
+def test_a_round_in_play_during_the_release_stays_a_plain_one(db):
+    code, names = game(8, 'ann', [2, 4, 4, 5, 6, 1, 3, 3])
+    with db.begin() as conn:                                             # the table as 1.1.73 left it
+        conn.execute(text('ALTER TABLE ct_rooms DROP COLUMN scapegoat'))
+        conn.execute(text('UPDATE ct_rooms SET settings_json = :j'), {'j': '{"hour": 5, "discuss": 300, "vote": 30}'})
+    ct_db.init_ct_db()
+    ct_db.init_ct_db()
+    ct_db.pick(code, 'ann', ['bo', 'cy'], now=when(code, 'pick'))
+    assert {u: me['role'] for u, me in second_look(code, names).items()} == {
+        'ann': 'thief', 'bo': 'accomplice', 'cy': 'accomplice', **dict.fromkeys(names[3:], 'sleepy')}
+    now = ballots(code, {u: 'di' for u in names if u != 'di'}, now=vote_time(code)) + 100
+    st = see(code, 'ann', now)
+    assert st['result']['winner'] == 'thief' and st['settings']['advanced'] == 0
 
 
 def test_old_rooms_go_when_a_new_one_is_made(db):
@@ -804,6 +821,108 @@ def test_abstaining_is_allowed_and_the_clock_ends_the_vote(db):
     assert ct_db.cast_vote(code, 'di', 'ann', now=now + 31) == (None, 'WRONG_PHASE')   # too late
 
 
+# ── The advanced round: one scapegoat ────────────────────────────────────────
+
+def dealt_scapegoat(code):
+    with ct_db.Session() as s:
+        return s.get(ct_db.CTRoom, code).scapegoat
+
+
+@pytest.mark.parametrize('n', [6, 7, 8])
+def test_an_advanced_round_hides_one_scapegoat_who_is_never_the_thief(db, n):
+    for _ in range(12):
+        code, names = lobby(n)
+        st, err = ct_db.set_settings(code, 'ann', {'advanced': 1}, now=T0)
+        assert err is None and st['settings']['advanced'] == 1
+        ct_db.start_game(code, 'ann', now=T0)
+        roles = [see(code, u, when(code, 'role'))['me']['role'] for u in names]
+        assert sorted(roles) == ['scapegoat', *['sleepy'] * (n - 2), 'thief']
+
+
+def test_a_plain_round_has_no_scapegoat(db):
+    code, _ = lobby(8)
+    ct_db.start_game(code, 'ann', now=T0)
+    assert dealt_scapegoat(code) is None
+
+
+def test_below_six_the_table_is_plain_and_the_choice_comes_back_with_the_sixth(db):
+    code, _ = lobby(6)
+    ct_db.set_settings(code, 'ann', {'advanced': 1}, now=T0)
+    ct_db.leave_room(code, 'fay')
+    st = see(code, 'bo', T0)
+    assert st['settings']['advanced'] == 0 and st['limits']['advanced']['max'] == 0
+    ct_db.set_settings(code, 'ann', {'hour': 10}, now=T0)                # another change keeps the choice
+    ct_db.join_room(code, 'fay', 'Fay', now=T0)
+    st = see(code, 'bo', T0)
+    assert st['settings']['advanced'] == 1 and st['limits']['advanced']['max'] == 1
+    ct_db.leave_room(code, 'fay')
+    ct_db.start_game(code, 'ann', now=T0)
+    assert dealt_scapegoat(code) is None
+
+
+def test_going_back_to_plain_clears_the_last_scapegoat(db):
+    code, _ = lobby(6)
+    ct_db.set_settings(code, 'ann', {'advanced': 1}, now=T0)
+    ct_db.start_game(code, 'ann', now=T0)
+    assert dealt_scapegoat(code)
+    end = vote_time(code) + 100
+    st, _ = ct_db.play_again(code, 'ann', now=end)
+    assert st['settings']['advanced'] == 1                               # kept, like the pace
+    ct_db.set_settings(code, 'ann', {'advanced': 0}, now=end)
+    ct_db.start_game(code, 'ann', now=end + 1)
+    assert dealt_scapegoat(code) is None
+
+
+def test_the_scapegoats_night_is_a_sleepyheads(db):
+    code, _ = game(6, 'ann', [2, 1, 4, 5, 6, 6], scapegoat='bo')
+    hour = when(code, 'night', 1)
+    assert see(code, 'bo', hour)['me']['can_peek'] is True
+    assert ct_db.night_tap(code, 'bo', 1, 'ann', now=hour) == ({'peek': {'target': 'ann', 'die': 2}}, None)
+
+
+@pytest.mark.parametrize('n,picked', [(6, ['bo']), (7, ['bo', 'cy']), (8, ['bo', 'cy'])])
+def test_a_picked_scapegoat_knows_what_an_accomplice_knows_and_nobody_is_told(db, n, picked):
+    dice = [2, 4, 4, 5, 6, 1, 3, 3][:n]
+    code, names = game(n, 'ann', dice, scapegoat='bo')
+    ct_db.pick(code, 'ann', picked, now=when(code, 'pick'))
+    looks_ = second_look(code, names)
+    assert looks_['bo']['role'] == 'scapegoat'
+    plain, _ = game(n, 'ann', dice)
+    ct_db.pick(plain, 'ann', picked, now=when(plain, 'pick'))
+    was = second_look(plain, names)
+    assert {u: me['know'] for u, me in looks_.items()} == {u: me['know'] for u, me in was.items()}
+    assert {u: looks_[u] for u in names if u != 'bo'} == {u: was[u] for u in names if u != 'bo'}
+
+
+@pytest.mark.parametrize('picked', [['bo', 'cy'], ['cy', 'di']])
+@pytest.mark.parametrize('votes,flipped,winner', [
+    ('bo bo bo bo bo bo bo', ['bo'], 'scapegoat'),                       # the one with the most votes
+    ('bo bo bo ann ann ann cy', ['ann', 'bo'], 'scapegoat'),             # tied with the thief: still alone
+    ('bo bo cy cy di di eve', ['bo', 'cy', 'di'], 'scapegoat'),
+    ('bo bo ann ann ann cy cy', ['ann'], 'sleepy'),
+    ('bo bo cy cy cy di di', ['cy'], 'thief'),
+])
+def test_the_scapegoat_wins_alone_when_it_is_turned_over(db, picked, votes, flipped, winner):
+    code, _ = game(8, 'ann', [2, 4, 4, 5, 6, 1, 3, 3], scapegoat='bo')
+    ct_db.pick(code, 'ann', picked, now=when(code, 'pick'))
+    # cast by people who are not voting for themselves; the last one abstains
+    voters, ballot = list(NAMES), {}
+    for target in votes.split():
+        who = next(v for v in voters if v != target)
+        voters.remove(who)
+        ballot[who] = target
+    now = ballots(code, ballot) + 100
+    res = see(code, 'hal', now)['result']
+    assert (res['flipped'], res['winner']) == (flipped, winner)
+    assert next(p['role'] for p in res['players'] if p['username'] == 'bo') == 'scapegoat'
+    assert res['accomplices'] == picked
+
+
+def test_no_ballots_in_an_advanced_round_is_still_the_thiefs_win(db):
+    code, _ = game(6, 'ann', [2, 1, 4, 5, 6, 6], scapegoat='bo')
+    assert see(code, 'bo', vote_time(code) + 100)['result']['winner'] == 'thief'
+
+
 def test_vote_rules_no_self_first_stands_only_in_its_window(db):
     code, _ = game(5, 'ann', [3, 1, 1, 5, 6])
     assert ct_db.cast_vote(code, 'bo', 'ann', now=when(code, 'discuss')) == (None, 'WRONG_PHASE')
@@ -888,26 +1007,29 @@ def public_part(st):
         assert all(isinstance(v, (int, float)) for v in cfg['durations'].values())
     assert set(st['settings']) == set(rules.SETTINGS)
     assert all(isinstance(v, int) for v in st['settings'].values())
-    assert st['limits'] == rules.SETTINGS
+    assert st['limits'] == rules.limits(len(st['players']))
     assert set(st['extend']) == {'step', 'max', 'used'}
     return {k: v for k, v in st.items() if k not in ('me', 'config', 'settings', 'limits', 'extend')}
 
 
 LEAK_TABLES = [
-    # n, thief, dice in seat order (ann is always the thief and the host)
-    (4, [[5, 2], [2, 6], [5, 5], [1, 3]]),
-    (5, [3, 3, 3, 5, 6]),
-    (6, [2, 2, 4, 5, 6, 1]),
-    (7, [2, 4, 4, 5, 6, 1, 2]),
-    (8, [2, 4, 4, 5, 6, 1, 3, 3]),
+    # n, dice in seat order (ann is always the thief and the host), scapegoat
+    (4, [[5, 2], [2, 6], [5, 5], [1, 3]], None),
+    (5, [3, 3, 3, 5, 6], None),
+    (6, [2, 2, 4, 5, 6, 1], None),
+    (7, [2, 4, 4, 5, 6, 1, 2], None),
+    (8, [2, 4, 4, 5, 6, 1, 3, 3], None),
+    (6, [2, 2, 4, 5, 6, 1], 'bo'),          # bo is the one picked as an accomplice
+    (7, [2, 4, 4, 5, 6, 1, 2], 'fay'),
+    (8, [2, 4, 4, 5, 6, 1, 3, 3], 'bo'),
 ]
 
 
-@pytest.mark.parametrize('n,dice', LEAK_TABLES)
-def test_before_the_result_the_public_part_carries_no_game_secret(db, n, dice):
+@pytest.mark.parametrize('n,dice,scapegoat', LEAK_TABLES)
+def test_before_the_result_the_public_part_carries_no_game_secret(db, n, dice, scapegoat):
     """Whatever the phase and whoever asks, everything outside `me` is the
     roster and the clock. Roles, dice, picks and votes are not in it."""
-    code, names = game(n, 'ann', dice)
+    code, names = game(n, 'ann', dice, scapegoat=scapegoat)
     ct_db.pick(code, 'ann', names[1:1 + rules.accomplice_count(n)], now=when(code, 'pick')) if n > 5 else None
     moments = [('prep', None), ('role', None), ('dusk', None), *[('night', h) for h in range(1, 7)],
                ('dawn', None), ('recheck', None), ('discuss', None)]
@@ -922,22 +1044,24 @@ def test_before_the_result_the_public_part_carries_no_game_secret(db, n, dice):
             st = see(code, user, now)
             pub = public_part(st)
             assert st['result'] is None
+            # only the scapegoat's own phone ever says the word
+            assert ('scapegoat' in json.dumps(st)) <= (user == scapegoat)
             assert not (set(keys_in(pub)) & SECRET_KEYS), (st['phase'], set(keys_in(pub)) & SECRET_KEYS)
             assert all(set(p) == {'username', 'display_name', 'seat', 'look', 'is_host'} for p in st['players'])
             shapes.add(json.dumps(pub, sort_keys=True))
         assert len(shapes) == 1, 'the public part must be identical for every player'
 
 
-@pytest.mark.parametrize('n,dice', LEAK_TABLES)
-def test_me_holds_exactly_what_this_phase_allows(db, n, dice):
-    code, names = game(n, 'ann', dice)
+@pytest.mark.parametrize('n,dice,scapegoat', LEAK_TABLES)
+def test_me_holds_exactly_what_this_phase_allows(db, n, dice, scapegoat):
+    code, names = game(n, 'ann', dice, scapegoat=scapegoat)
     by_name = dict(zip(names, dice))
     for quiet in ('prep', 'dusk', 'dawn'):
         assert all(see(code, u, when(code, quiet))['me'] is None for u in names)
     for user in names:
         me = see(code, user, when(code, 'role'))['me']
         assert set(me) == ME_KEYS['role']
-        assert me['role'] == ('thief' if user == 'ann' else 'sleepy')
+        assert me['role'] == ('thief' if user == 'ann' else 'scapegoat' if user == scapegoat else 'sleepy')
         own = by_name[user] if isinstance(by_name[user], list) else [by_name[user]]
         assert me['dice'] == own
         for hour in range(1, 7):
@@ -1192,12 +1316,15 @@ def test_the_last_one_leaving_behind_their_own_tap_finds_no_room(db, monkeypatch
 # ── Whole rounds against the independent check ───────────────────────────────
 
 @pytest.mark.parametrize('n', [4, 5, 6, 7, 8])
-def test_simulated_rounds_match_the_independent_oracle(monkeypatch, n):
+@pytest.mark.parametrize('advanced', [False, True])
+def test_simulated_rounds_match_the_independent_oracle(monkeypatch, n, advanced):
     """A short run in the suite; `python scripts/ct_simulate.py` plays 200 each."""
     engine = ct_simulate.use_temp_db()
     try:
-        report = ct_simulate.run(games=int(os.environ.get('CT_SIM_GAMES', '25')), sizes=(n,), seed=n)
-        assert report[n]['sleepy'] + report[n]['thief'] == report[n]['games']
+        report = ct_simulate.run(games=int(os.environ.get('CT_SIM_GAMES', '25')), sizes=(n,), seed=n, advanced=advanced)[n]
+        assert report['sleepy'] + report['thief'] + report['scapegoat'] == report['games']
+        if not (advanced and n >= 6):
+            assert report['scapegoat'] == 0
     finally:
         engine.dispose()
 
@@ -1265,7 +1392,7 @@ def test_a_round_over_http(client):
     assert client.post(f'{base}/{code}/join').get_json()['ok'] is True
     client.as_user('ann')
     assert client.post(f'{base}/{code}/settings', json={'discuss': 120, 'hour': 20}).get_json()['room']['settings'] == {
-        'hour': 20, 'discuss': 120, 'vote': 30}
+        'hour': 20, 'discuss': 120, 'vote': 30, 'advanced': 0}
     room = client.post(f'{base}/{code}/start', json={'discuss': 600}).get_json()['room']   # the body is ignored
     assert room['phase']['name'] == 'prep' and room['config']['durations']['discuss'] == 120
     assert room['now'] == T0 and room['config']['durations']['hour'] == 20

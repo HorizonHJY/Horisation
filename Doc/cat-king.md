@@ -71,4 +71,4 @@
 
 - `tests/test_cat_king.py`：规则、整局、保密、没出牌、离开和回来、并发、接口。
 - `frontend/src/lib/__tests__/catKing.test.js`。
-- `frontend/tests/cat-king-live.mjs`：真服务器、每人一个浏览器，走一整局；`.github/workflows/party-live.yml` 跑 2、6、10 人，并跑一局 5 人的奶酪大盗。
+- `frontend/tests/cat-king-live.mjs`：真服务器、每人一个浏览器，走一整局；`.github/workflows/party-live.yml` 跑 2、6、10 人，并跑奶酪大盗：5 人普通局，6、8 人进阶局。

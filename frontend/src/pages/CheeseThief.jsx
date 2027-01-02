@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Dices, Eye, Moon, Plus, Volume2, VolumeX } from 'lucide-react'
 import { AgainButton, HowTo, PartyEntry, PartyLobby, PartyPage, PhaseBar } from '../components/party/PartyRoom'
 import KitchenScene from '../components/cheese/KitchenScene'
-import { ACCESSORIES, CheeseMark, Die, MouseHead } from '../components/cheese/MouseArt'
+import { ACCESSORIES, CheeseMark, Die, MouseHead, RoleMark } from '../components/cheese/MouseArt'
 import { api } from '../api'
 import { useI18n } from '../i18n'
 import { SETTING_KEYS, cueFor, fmtSetting, iWon, lookOf, pollMs, sceneFor, stepAt, tapKey } from '../lib/cheeseThief'
@@ -164,6 +164,12 @@ export default function CheeseThief() {
       if (know.accomplices.length) out.push(tx('know.otherAccomplice', { names: names(know.accomplices) }))
       return out
     }
+    if (role === 'scapegoat') {                        // picked by the thief or not, it plays for itself
+      const out = [tx('role.scapegoatHint')]
+      if (know.thief) out.push(tx('know.thiefIs', { name: name(know.thief) }))
+      if (know.accomplices.length) out.push(tx('know.otherAccomplice', { names: names(know.accomplices) }))
+      return out
+    }
     return [tx('know.sleepy')]
   }
   const nightLine = (n) => {
@@ -178,7 +184,7 @@ export default function CheeseThief() {
     <span className="ct-face">
       <span className="ct-face__art">
         {head(me, 64)}
-        {role !== 'sleepy' && <CheeseMark size={22} className="ct-face__loot" />}
+        <RoleMark role={role} size={22} className="ct-face__loot" />
       </span>
       <span className="ct-face__role">{tx(`role.${role}`)}</span>
       <span className="ct-face__dice">
@@ -298,7 +304,7 @@ export default function CheeseThief() {
     const showSetting = (k) => (value) => { const s = fmtSetting(k, value); return tx(`settings.${s.unit}`, { n: s.n }) }
     panel = (
       <PartyLobby p={p} face={x => head(x.username, 44)} onStart={start}
-                  settings={SETTING_KEYS.map(k => [k, showSetting(k)])}
+                  settings={SETTING_KEYS.map(k => [k, showSetting(k), k === 'advanced' && [0, 1]])}
                   settingsNote={tx(isHost ? 'settings.hostNote' : 'settings.guestNote')}
                   startNote={tx(muted ? 'soundOffNote' : 'soundNote')}
                   foot={(
@@ -401,7 +407,8 @@ export default function CheeseThief() {
     )
   } else if (phaseName === 'result' && result) {
     const won = iWon(result, me)
-    const headline = result.winner === 'sleepy' ? tx('result.sleepyWin')
+    const headline = result.winner === 'scapegoat' ? tx('result.scapegoatWin')
+      : result.winner === 'sleepy' ? tx('result.sleepyWin')
       : result.total_votes === 0 ? tx('result.nobodyVoted') : tx('result.thiefWin')
     const how = result.accomplice_how === 'none'
       ? (room.config.n === 4 ? tx('result.noAccompliceFour') : tx('result.noAccomplice'))
@@ -464,7 +471,7 @@ export default function CheeseThief() {
   // round, and the night told hour by hour once it is over.
   let aside
   if (!room || room.status !== 'playing' || !room.in_room) {
-    aside = <HowTo p={p} />
+    aside = <HowTo p={p} steps={room?.settings.advanced ? 6 : 5} />
   } else if (phaseName === 'result' && result) {
     aside = (
       <section className="pt-block">

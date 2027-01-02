@@ -11,6 +11,8 @@
 //                       (test accounts of a LOCAL instance only)
 //   CT_PLAYERS          how many of them play, 4–8 (default 5)
 //   CT_LANG             zh | en (default zh)
+//   CT_ADVANCED         1 = the host picks an advanced round (6–8 players) and
+//                       the table votes for the scapegoat
 //   SHOT_DIR            where the images go (default: a folder in the OS temp
 //                       directory; screenshots are not kept in the repo)
 //   PLAYWRIGHT_MODULE, CHROME_PATH   as in tests/README.md
@@ -20,6 +22,8 @@
 //   • a guest changes seat and look, the host sends a player out and the
 //     player comes back with the link
 //   • the host's pace settings reach every phone and the round keeps to them
+//   • below six players the advanced game cannot be chosen, and the choice comes
+//     back when the sixth does
 //   • every player sees every phase, in order, without a page error
 //   • only the host's phone speaks, and it speaks the sixteen calls in order
 //     (fourteen with four players); a phone that is asleep cannot press a tile
@@ -42,6 +46,8 @@ if (!process.env.CT_ACCOUNTS) throw new Error('Set CT_ACCOUNTS to a JSON file of
 const accounts = Object.entries(JSON.parse(await fs.readFile(process.env.CT_ACCOUNTS, 'utf8')))
 const N = Number(process.env.CT_PLAYERS || 5)
 assert.ok(N >= 4 && N <= 8 && accounts.length >= N, `need ${N} accounts`)
+const advanced = process.env.CT_ADVANCED === '1'
+assert.ok(!advanced || N >= 6, 'an advanced round needs 6 players')
 const lang = process.env.CT_LANG === 'en' ? 'en' : 'zh'
 const out = process.env.SHOT_DIR || path.join(os.tmpdir(), 'cheese-thief-shots')
 await fs.mkdir(out, { recursive: true })
@@ -148,6 +154,17 @@ await host.page.waitForFunction(async ([c, want]) => {
   return r.room.settings.hour === want
 }, [code, hourWanted], { timeout: 6000 })
 await players[2].page.locator('.pt-field__value', { hasText: String(hourWanted) }).first().waitFor({ timeout: 8000 })
+// Plain or advanced: a switch for the host, a word for the guests.
+const modes = host.page.locator('.pt-field [role="radiogroup"] .radio')
+const modeIs = async (k) => {
+  const word = (await modes.nth(k).innerText()).trim()
+  await players[2].page.locator('.pt-field__value').first().filter({ hasText: word }).waitFor({ timeout: 8000 })
+  await modes.nth(k).locator('input:checked').waitFor({ state: 'attached', timeout: 8000 })
+}
+assert.equal(await modes.count(), 2)
+await modeIs(0)
+assert.equal(await modes.nth(1).locator('input').isDisabled(), N < 6)
+if (advanced) { await modes.nth(1).click(); await modeIs(1) }
 // Seats and looks: a guest moves to the last seat and changes its mouse.
 const mover = players[2]
 const rowOf = async (p, username) => (await stateOf(p)).players.find(x => x.username === username)
@@ -170,13 +187,23 @@ await host.page.locator('.pt-seat', { hasText: outName }).locator('.pt-seat__kic
 await host.page.locator('[role="dialog"] button').last().click()
 await out1.page.locator('.pt-entry__cards').waitFor({ timeout: 8000 })
 assert.ok(!out1.page.url().includes('room='), 'the room has left the address bar')
+if (advanced && N === 6) {
+  await modeIs(0)
+  assert.equal(await modes.nth(1).locator('input').isDisabled(), true, 'five cannot play the advanced game')
+  await shot(host, '02-lobby-five-390', true)
+}
 await out1.page.goto(link, { waitUntil: 'networkidle' })
 await out1.page.locator('.pt-code__value').waitFor()
+await modeIs(advanced ? 1 : 0)
 await shot(host, '02-lobby-host-390', true)
 await shot(players[2], '02-lobby-guest-390', true)
 await host.page.setViewportSize({ width: 1440, height: 900 })
 await sleep(300)
 await shot(host, '02-lobby-host-1440', true)
+await host.page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
+await sleep(300)
+await shot(host, '02-lobby-host-dark-1440', true)
+await host.page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
 await host.page.setViewportSize(PHONE.viewport)
 
 // ── follow the server's clock ────────────────────────────────────────────────
@@ -224,6 +251,9 @@ const thief = players[thiefAt]
 const aSleepy = players[roles.findIndex(r => r.role === 'sleepy')]
 await hold(thief, '04-role-thief-held-390')
 await hold(aSleepy, '04-role-sleepy-held-390')
+assert.equal(roles.filter(r => r.role === 'scapegoat').length, advanced ? 1 : 0)
+const goat = players[roles.findIndex(r => r.role === 'scapegoat')]
+if (goat) await hold(goat, '04-role-scapegoat-held-390')
 assert.equal(await aSleepy.page.locator('.ct-hold__face').count(), 0, 'nothing secret stays in the page after letting go')
 
 // ── nightfall, then six hours ────────────────────────────────────────────────
@@ -291,6 +321,9 @@ if (N > 4) {
     const names = await thief.page.locator('.ct-tile .ct-tile__name').allInnerTexts()
     const wanted = mine.candidates.map(u => st.players.find(x => x.username === u).display_name)
     const order = names.map((_, k) => k).filter(k => wanted.includes(names[k]))
+    // at a table of eight the thief happens to pick the scapegoat
+    const goatName = N === 8 && goat && st.players.find(x => x.username === goat.username).display_name
+    order.sort((a, b) => (names[b] === goatName) - (names[a] === goatName))
     for (const k of order.slice(0, mine.choose)) await thief.page.locator('.ct-tile').nth(k).click()
     await thief.page.locator('.ct-tile.is-picked').nth(mine.choose - 1).waitFor({ timeout: 3000 })
   }
@@ -307,9 +340,12 @@ await waitPhase('recheck')
 await everyone(p => settle(p, '.ct-hold'))
 await sleep(900)
 const finals = await everyone(async p => (await stateOf(p)).me)
-await hold(thief, '07-recheck-thief-held-390')
-const accompliceAt = finals.findIndex(r => r.role === 'accomplice')
-if (accompliceAt >= 0) await hold(players[accompliceAt], '07-recheck-accomplice-held-390')
+if (goat) assert.equal(finals[players.indexOf(goat)].role, 'scapegoat', 'picked or not, still the scapegoat')
+// one phone per role, all at once: this phase is eight seconds
+await Promise.all(['thief', 'accomplice', 'scapegoat'].map(role => {
+  const at = finals.findIndex(r => r.role === role)
+  return at >= 0 && hold(players[at], `07-recheck-${role}-held-390`)
+}))
 
 // ── morning ──────────────────────────────────────────────────────────────────
 await waitPhase('discuss')
@@ -331,11 +367,12 @@ await host.page.locator('.ct-talk__host .pt-btn--primary').click()
 await waitPhase('vote')
 await everyone(p => settle(p, '.ct-tiles--vote .ct-tile'))
 const roster = (await stateOf(host)).players
-const thiefName = roster.find(x => x.username === thief.username).display_name
-await players[thief === players[1] ? 2 : 1].page.locator('.ct-tile', { hasText: thiefName }).click()
-await stageShot(players[thief === players[1] ? 2 : 1], '09-vote-390')
+const accused = goat || thief                          // everybody votes for this one
+const accusedName = roster.find(x => x.username === accused.username).display_name
+await players[accused === players[1] ? 2 : 1].page.locator('.ct-tile', { hasText: accusedName }).click()
+await stageShot(players[accused === players[1] ? 2 : 1], '09-vote-390')
 await everyone(async (p) => {
-  const target = p === thief ? p.page.locator('.ct-tile').first() : p.page.locator('.ct-tile', { hasText: thiefName })
+  const target = p === accused ? p.page.locator('.ct-tile').first() : p.page.locator('.ct-tile', { hasText: accusedName })
   await target.click()
   await p.page.locator('.ct-votepanel .pt-btn--primary').click()
 })
@@ -343,15 +380,17 @@ await everyone(async (p) => {
 // ── result ───────────────────────────────────────────────────────────────────
 const final = await waitPhase('result')
 await everyone(p => settle(p, '.ct-verdict'))
-assert.equal(final.result.winner, 'sleepy')
-assert.deepEqual(final.result.flipped, [thief.username])
-assert.equal(await aSleepy.page.locator('.ct-verdict--sleepy').count(), 1)
+const winner = goat ? 'scapegoat' : 'sleepy'
+assert.equal(final.result.winner, winner)
+assert.deepEqual(final.result.flipped, [accused.username])
+assert.equal(await aSleepy.page.locator(`.ct-verdict--${winner}`).count(), 1)
 assert.equal(await host.page.locator('.ct-flip').count(), 1)
 assert.equal(await host.page.locator('.ct-nightlog li').count(), 6)
 assert.equal(await host.page.locator('.ct-nightlog li.is-theft').count(), 1)
 await sleep(3600)                                      // card turned, cheese carried off
 await shot(aSleepy, '10-result-390', true)
 await shot(thief, '10-result-thief-390', true)
+if (goat) await shot(goat, '10-result-scapegoat-390', true)
 await host.page.setViewportSize({ width: 1440, height: 900 })
 await sleep(400)
 await shot(host, '10-result-1440', true)

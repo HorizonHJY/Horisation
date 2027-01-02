@@ -1,6 +1,6 @@
 # 奶酪大盗 / Cheese Thief
 
-聚会小游戏，路由 `/fun/cheese-thief`，在玩乐的「聚会」页（`/fun/party`）里排在「谁是卧底」后面。4 到 8 人坐在一起，一人一部手机：手机负责发身份、掷骰子、夜里用语音带大家睁眼闭眼、投票和翻牌；讨论靠嘴说。原版规则里的小偷、瞌睡虫、同伙都做了，变体角色没做。美术和文案是自己画、自己写的。
+聚会小游戏，路由 `/fun/cheese-thief`，在玩乐的「聚会」页（`/fun/party`）里排在「谁是卧底」后面。4 到 8 人坐在一起，一人一部手机：手机负责发身份、掷骰子、夜里用语音带大家睁眼闭眼、投票和翻牌；讨论靠嘴说。小偷、瞌睡虫、同伙都做了；变体角色做了一个背锅鼠，只在进阶局里有（2027-01-02）。美术和文案是自己画、自己写的。
 
 状态：1.0.84 已上线（2026-12-25，PR #61）。真 iPhone 没试过。夜里的口令现在用手机自带朗读，Horizon 录好音后换成录音（稿子见「口令稿」）。
 
@@ -10,7 +10,7 @@
 
 | 阶段 | 时长 | 做什么 |
 |---|---|---|
-| 等人 `lobby` | 不限 | 房间码、名单、邀请好友（卡片发进聊天，点开进房间）、给同桌加好友、复制链接。满 4 人房主可开始，最多 8 人。房主调节奏（见「设置」），所有人看得到。每只老鼠有座位号，空位可以坐，能随机换形象，房主可以请人出去（见「座位、形象、请出」） |
+| 等人 `lobby` | 不限 | 房间码、名单、邀请好友（卡片发进聊天，点开进房间）、给同桌加好友、复制链接。满 4 人房主可开始，最多 8 人。房主选普通或进阶、调节奏（见「设置」），所有人看得到。每只老鼠有座位号，空位可以坐，能随机换形象，房主可以请人出去（见「座位、形象、请出」） |
 | 准备 `prep` | 5 秒 | 「把手机拿好」。需求里没有这一步，是加的：等人页 3 秒取一次状态，没有它有人会少看几秒身份 |
 | 看身份 `role` | 15 秒 | 按住才显示身份和骰子，松手盖住 |
 | 天黑 `dusk` | 6 秒 | 口令「天黑了，所有老鼠请闭眼」 |
@@ -33,6 +33,9 @@
 | 每个钟头 `hour` | 5 秒 | 5–30 | 5 |
 | 讨论 `discuss` | 300 秒 | 120–600 | 60 |
 | 投票 `vote` | 30 秒 | 15–60 | 15 |
+| 玩法 `advanced` | 0（普通） | 0–1，1 是进阶 | 1 |
+
+`limits` 是按房间现在的人数给的：不满 6 人时 `advanced` 的上限是 0，页面上「进阶」点不了，`settings.advanced` 也读成 0。房主选过的进阶仍存在 `settings_json` 里：有人离开、房间掉到 5 人，这一桌就是普通局；第 6 个人回来，又是进阶。发牌时按坐着的人数再算一次。
 
 超出范围、不是整数、不认识的键：整个请求 400 `BAD_SETTINGS`，一项都不改（不做截断）。
 
@@ -69,6 +72,16 @@
 - 同伙：4 人没有。5 人：和小偷同一钟头醒着的瞌睡虫，有几个时小偷选一个，没人看见就没有。6 人：小偷选 1 个，互相知道。7 人：选 2 个，两个同伙互相知道，但不知道谁是小偷。8 人：选 2 个，三人互相知道。到时间没选，用发牌时就洗好的顺序补。
 - 输赢：最高票翻牌，并列全翻。翻出的人里有小偷，瞌睡虫赢；否则小偷和同伙赢，翻出的是同伙也一样。没投算弃票；一票都没有，小偷赢。
 
+### 进阶局：背锅鼠
+
+6 到 8 人才能选。规则出处：Cheese Thief 说明书的变体角色（rulespal.com/cheese-thief/rulebook 上的 Fall Mouse），文字和图是自己写、自己画的。
+
+- 发牌时从小偷以外的人里随机一个当背锅鼠，它占一个瞌睡虫的位置，总人数不变，一局只有一个。
+- 夜里和瞌睡虫完全一样：到钟点才醒，独自醒着可以偷看一颗骰子。
+- 小偷可以选它当同伙。选中后它仍是背锅鼠，也知道同伙该知道的（6、8 人知道小偷，7 人只知道另一个同伙）；小偷和另一个同伙只看到它的名字，不知道它是背锅鼠。到时间没选，随机补位也可能补到它。
+- 翻开的牌里有它，它就独自赢，并列、和小偷一起翻开、被选成同伙都一样，其他人全输。没翻到它，它输，其余按普通局判。一票都没有，小偷赢。
+- 结果页之前，只有它自己的手机收到 `scapegoat` 这个身份。
+
 ## 不露馅
 
 大家坐在一起，看得到彼此的手机，所以：
@@ -92,7 +105,7 @@
 
 表（都在 `_data/market.db`，启动时 `create_all`）：
 
-- `ct_rooms`：`code`、`host`、`status`（`lobby` / `playing`）、`round`、`settings_json`（房主的设置，空 = 默认）、`started_at`、`durations_json`（这一局用的各段时长）、`n_players`、`thief`、`fallback_json`（发牌时洗好的同伙补位顺序）、`pick_json`、`vote_at`、`result_at`、`discuss_extra`（这一局讨论加了多少秒）、`created_at`、`updated_at`
+- `ct_rooms`：`code`、`host`、`status`（`lobby` / `playing`）、`round`、`settings_json`（房主的设置，空 = 默认）、`started_at`、`durations_json`（这一局用的各段时长）、`n_players`、`thief`、`scapegoat`（这一局的背锅鼠，空 = 普通局；后加的列，`init_ct_db` 启动时补）、`fallback_json`（发牌时洗好的同伙补位顺序）、`pick_json`、`vote_at`、`result_at`、`discuss_extra`（这一局讨论加了多少秒）、`created_at`、`updated_at`
 - `ct_players`：`room_code` + `username` 唯一、`display_name`、`joined_at`、`seat`、`look`、`die1`、`die2`、`peek_target`、`vote`。`seat`、`look` 是后加的，`init_ct_db` 启动时补列，没有号码的房间按进房间的顺序编号
 
 阶段不存：只存 `started_at` 和各段时长，读的时候用服务器时间算。`vote_at`（房主提前投票）和 `result_at`（最后一票）只会把边界往前挪，`discuss_extra` 把讨论的结束往后挪。夜里的钟头和选同伙这两段另外带 `step`（`call` / `act` / `close`）和 `act_starts_at` / `act_ends_at`，前端按它们掐口令的时间。没有后台定时任务，也没有读时写入。
@@ -106,7 +119,7 @@
 | POST | `/rooms` | 建房间，建的人是房主 |
 | POST | `/rooms/<code>/join` | 加入；开始后 409 `GAME_STARTED`，满了 409 `ROOM_FULL`；已在房间里则直接返回 |
 | GET | `/rooms/<code>` | 当前状态。不在房间里的人只看得到名单 |
-| POST | `/rooms/<code>/settings` | 房主，只在等人时；`{hour?, discuss?, vote?}`。别人 403 `HOST_ONLY`，开始后 409 `WRONG_PHASE`，越界 400 `BAD_SETTINGS` |
+| POST | `/rooms/<code>/settings` | 房主，只在等人时；`{hour?, discuss?, vote?, advanced?}`。别人 403 `HOST_ONLY`，开始后 409 `WRONG_PHASE`，越界 400 `BAD_SETTINGS` |
 | POST | `/rooms/<code>/seat` | `{seat}`：换到一个空位。有人坐了 409 `SEAT_TAKEN`，号码不对 400 `BAD_REQUEST` |
 | POST | `/rooms/<code>/look` | 随机换自己的形象 |
 | POST | `/rooms/<code>/kick` | 房主；`{target}`。请自己 400 `BAD_TARGET`；人已经走了也算成功 |
@@ -129,7 +142,7 @@
 |---|---|
 | `frontend/src/pages/CheeseThief.jsx` / `.css` | 页面：各阶段面板、夜里和选同伙的格子、口令、屏幕常亮 |
 | `frontend/src/components/cheese/KitchenScene.jsx` | 厨房：一张 SVG，按白天的颜色画，夜色是一层罩在上面的蒙版（窗玻璃镂空）；月亮按钟点走，天亮换天色 |
-| `frontend/src/components/cheese/MouseArt.jsx` | 八种毛色、八种配件的小老鼠（睡着的全身、头像）、骰子、奶酪 |
+| `frontend/src/components/cheese/MouseArt.jsx` | 八种毛色、八种配件的小老鼠（睡着的全身、头像）、骰子、奶酪；`RoleMark` 是身份牌上跟着身份走的小图（小偷和同伙是奶酪，背锅鼠是铁锅），换正式身份图只改这一处 |
 | `frontend/src/components/party/PartyRoom.jsx` / `.css`、`lib/usePartyRoom.js`、`lib/partyRoom.js` | 和「谁是猫猫王」共用：入口、等人页、设置、倒计时条、再来一局、取状态、校时、链接 |
 | `frontend/src/lib/cheeseThief.js` | 算术：取状态的间隔、画面该显示什么、现在是哪一句口令 |
 | `frontend/src/lib/cheeseSound.js` | 铃声（Web Audio）和朗读（`speechSynthesis`）；`call()` 是唯一出声的口令入口 |
@@ -141,9 +154,9 @@
 
 ## 测试
 
-- `tests/test_cheese_thief.py`：128 项。时间表、口令三段、每个钟头等长（没人醒也一样）、设置的上下限和权限、改设置后各阶段时间、设置沿用到下一局、加一分钟（权限、连点只加一次、上限、窗口）、座位（换、抢、补列）、形象不重复、请出、房主接手、发牌、4–8 人每种同伙规则、奶酪哪个钟头消失、偷看的全部限制、并列、弃票、每个阶段每种身份不泄密、并发、每条路由未登录 401、HTTP 走完一局。
-- `scripts/ct_simulate.py [N]`：4、5、6、7、8 人各 N 局（默认 200）走到结果，每局随机一组设置、随机加时，输赢和脚本里另写的一套判定对比。pytest 里同一段只跑每种 25 局（`CT_SIM_GAMES` 可调）。
-- `frontend/src/lib/__tests__/cheeseThief.test.js`：10 项，在 `npm test` 清单里。
-- `frontend/tests/cheese-thief-live.mjs`：真账号、真浏览器走一局（只接受本地地址）：房主改设置、客人看到；换座位、换形象、请出再进来；每个阶段截图；只有房主的手机说话且 16 句齐全；睡着的手机点不动格子；加一分钟；底栏在一局中让开；两屏比较。截图默认写到系统临时目录（`SHOT_DIR` 可改），不进仓库。
+- `tests/test_cheese_thief.py`：164 项。时间表、口令三段、每个钟头等长（没人醒也一样）、设置的上下限和权限、改设置后各阶段时间、设置沿用到下一局、加一分钟（权限、连点只加一次、上限、窗口）、座位（换、抢、补列）、形象不重复、请出、房主接手、发牌、4–8 人每种同伙规则、奶酪哪个钟头消失、偷看的全部限制、并列、弃票、每个阶段每种身份不泄密、进阶局（发牌、不满 6 人、夜里、被选成同伙、并列、输赢、发布时正在玩的老局）、并发、每条路由未登录 401、HTTP 走完一局。
+- `scripts/ct_simulate.py [N]`：4、5、6、7、8 人普通局和 6、7、8 人进阶局各 N 局（默认 200）走到结果，每局随机一组设置、随机加时，输赢和脚本里另写的一套判定对比。pytest 里同一段只跑每种 25 局（`CT_SIM_GAMES` 可调）。
+- `frontend/src/lib/__tests__/cheeseThief.test.js`：11 项，在 `npm test` 清单里。
+- `frontend/tests/cheese-thief-live.mjs`：真账号、真浏览器走一局（只接受本地地址）：房主改设置、客人看到；换座位、换形象、请出再进来；每个阶段截图；只有房主的手机说话且 16 句齐全；睡着的手机点不动格子；加一分钟；`CT_ADVANCED=1` 时房主选进阶、大家投背锅鼠；底栏在一局中让开；两屏比较。截图默认写到系统临时目录（`SHOT_DIR` 可改），不进仓库。
 
-数字和结论：`Doc/fix-shots/20261224-cheese-thief/verification.md`；截图在 PR 里。设计说明：`Doc/plans/2026-12-24-cheese-thief-design.md`。
+数字和结论：`Doc/fix-shots/20261224-cheese-thief/verification.md`，进阶局在 `Doc/fix-shots/20270102-cheese-thief-scapegoat/verification.md`；截图在 PR 里。设计说明：`Doc/plans/2026-12-24-cheese-thief-design.md`。

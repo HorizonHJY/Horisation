@@ -1,8 +1,8 @@
 /* Cheese Thief — the parts of the page that are arithmetic.
    No React, no DOM: unit-tested in __tests__/cheeseThief.test.js. */
 
-/** The order the pace settings are shown in (the API sends them as an object). */
-export const SETTING_KEYS = ['hour', 'discuss', 'vote']
+/** The order the settings are shown in (the API sends them as an object). */
+export const SETTING_KEYS = ['advanced', 'hour', 'discuss', 'vote']
 
 /** How often to ask the server. The waiting room, the talk and the result
  *  change on other people's time; the night and the vote change by the second. */
@@ -42,9 +42,11 @@ export function cueFor(phase, step) {
   return null
 }
 
-/** Talk time reads in minutes, the other two in seconds. */
-export function fmtSetting(key, seconds) {
-  return key === 'discuss' ? { n: seconds / 60, unit: 'minutes' } : { n: seconds, unit: 'seconds' }
+/** Talk time reads in minutes, the other two times in seconds; plain or
+ *  advanced is a word (`settings.mode0` / `settings.mode1`). */
+export function fmtSetting(key, value) {
+  if (key === 'advanced') return { n: value, unit: `mode${value}` }
+  return key === 'discuss' ? { n: value / 60, unit: 'minutes' } : { n: value, unit: 'seconds' }
 }
 
 /** A player's look (0 to 63) as the coat and accessory to draw. */
@@ -52,10 +54,12 @@ export function lookOf(look = 0) {
   return { coat: look % 8, accessory: Math.floor(look / 8) }
 }
 
-/** Did the viewer's side win? `role` is thief / accomplice / sleepy. */
+/** Did the viewer's side win? `role` is thief / accomplice / sleepy / scapegoat;
+ *  a scapegoat is a side of its own. */
 export function iWon(result, username) {
   const me = result?.players?.find(p => p.username === username)
   if (!me) return null
+  if (me.role === 'scapegoat' || result.winner === 'scapegoat') return me.role === result.winner
   return (me.role === 'sleepy') === (result.winner === 'sleepy')
 }
 

@@ -427,6 +427,7 @@ Login required. 4–8 players, one phone each. Full rules, fields and error code
 - 等人时：`seat` 1–8 是老鼠的号码，`look` 是毛色和配件（一桌里毛色不重复），房主可以 `/kick`。
 - 只算一次的写入（开始、偷看、选同伙、投票、最后一票出结果、换座位）都是带条件的 UPDATE。
 - 页面 `/fun/cheese-thief`（`pages/CheeseThief.jsx`，`components/cheese/`，`lib/cheeseThief.js`，`lib/cheeseSound.js`）。夜里由房主手机的语音带大家睁眼闭眼（16 句口令，键 `games.cheeseThief.say.*`，出声只走 `cheeseSound.call()`），睡着的人不点屏幕；醒着和睡着的画面必须同版式同底色：改夜间面板后跑 `frontend/tests/cheese-thief-live.mjs`。
+- 进阶局（6–8 人，房主在等人页选，`settings.advanced`）多一个背锅鼠：夜里同瞌睡虫，翻开的牌里有它就独自赢。`ct_rooms.scapegoat` 空 = 普通局；身份只从 `cheese_thief.role_of` 出，输赢只从 `tally` 出，结果页之前只有它自己的手机收到这个身份。
 - 时长的默认值和上下限只在 `cheese_thief.SETTINGS`（每钟头 5–30 秒、讨论 2–10 分钟、投票 15–60 秒）；房主在等人页用 `/settings` 改，开始时抄进 `durations_json`；讨论中 `/extend` 加 1 分钟（`discuss_extra`，一局最多 300 秒）。每个钟头等长，不提前结束。
 
 ### Who's the Cat King `/api/cat-king/` (谁是猫猫王)

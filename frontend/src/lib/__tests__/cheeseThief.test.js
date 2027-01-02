@@ -85,6 +85,8 @@ test('settings step inside the limits the server sent', () => {
   assert.deepEqual(fmtSetting('discuss', 300), { n: 5, unit: 'minutes' })
   assert.deepEqual(fmtSetting('hour', 15), { n: 15, unit: 'seconds' })
   assert.deepEqual(fmtSetting('vote', 45), { n: 45, unit: 'seconds' })
+  assert.equal(fmtSetting('advanced', 0).unit, 'mode0')
+  assert.equal(fmtSetting('advanced', 1).unit, 'mode1')
 })
 
 test('roster helpers, link and code', () => {
@@ -107,6 +109,14 @@ test('who won, from the viewer side', () => {
   assert.equal(iWon(result, 's'), false)
   assert.equal(iWon({ ...result, winner: 'sleepy' }, 's'), true)
   assert.equal(iWon(result, 'nobody'), null)
+})
+
+test('a scapegoat wins alone or not at all', () => {
+  const players = ['thief', 'accomplice', 'sleepy', 'scapegoat'].map(role => ({ username: role, role }))
+  const winners = winner => players.filter(x => iWon({ winner, players }, x.username)).map(x => x.role)
+  assert.deepEqual(winners('scapegoat'), ['scapegoat'])
+  assert.deepEqual(winners('sleepy'), ['sleepy'])
+  assert.deepEqual(winners('thief'), ['thief', 'accomplice'])
 })
 
 test('tap key changes with the hour and the round', () => {

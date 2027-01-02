@@ -3,11 +3,12 @@ ct_db.py
 Cheese Thief (奶酪大盗) — rooms, players, and what each of them may see.
 
   ct_rooms    — one row per room: host, status, and for the round in play the
-                start time, the phase lengths, the thief, the pre-shuffled
-                fallback order, the thief's pick, the two early boundaries
-                and the talk time the host added. `settings_json` is what the
-                host chose in the waiting room; Start copies it into the
-                round, and it stays for the next one.
+                start time, the phase lengths, the thief, the scapegoat (an
+                advanced round only), the pre-shuffled fallback order, the
+                thief's pick, the two early boundaries and the talk time the
+                host added. `settings_json` is what the host chose in the
+                waiting room; Start copies it into the round, and it stays
+                for the next one.
   ct_players  — one row per (room, person): seat number, look, dice, the one
                 peek, the vote. The seat decides the order on screen; who
                 inherits the room still goes by who came first.
@@ -61,12 +62,13 @@ class CTRoom(Base):
     host           = Column(String(100), nullable=False)
     status         = Column(String(12), nullable=False, default='lobby')   # lobby|playing
     round          = Column(Integer, nullable=False, default=0)
-    settings_json  = Column(Text, nullable=True)       # {hour, discuss, vote}; None = defaults
+    settings_json  = Column(Text, nullable=True)       # {hour, discuss, vote, advanced}; None = defaults
     # — the round in play —
     started_at     = Column(Float, nullable=True)      # epoch seconds
     durations_json = Column(Text, nullable=True)
     n_players      = Column(Integer, nullable=True)
     thief          = Column(String(100), nullable=True)
+    scapegoat      = Column(String(100), nullable=True)   # None = a plain round
     fallback_json  = Column(Text, nullable=True)       # shuffled non-thieves
     pick_json      = Column(Text, nullable=True)       # the thief's own choice
     vote_at        = Column(Float, nullable=True)      # host opened the vote early
@@ -110,6 +112,8 @@ def _migrate_columns():
         cols = {row[1] for row in conn.execute(text('PRAGMA table_info(ct_players)'))}
         for col in {'seat', 'look'} - cols:
             conn.execute(text(f'ALTER TABLE ct_players ADD COLUMN {col} INTEGER'))
+        if 'scapegoat' not in {row[1] for row in conn.execute(text('PRAGMA table_info(ct_rooms)'))}:
+            conn.execute(text('ALTER TABLE ct_rooms ADD COLUMN scapegoat VARCHAR(100)'))
         conn.execute(text(
             'UPDATE ct_players SET seat = (SELECT COUNT(*) FROM ct_players p '
             'WHERE p.room_code = ct_players.room_code AND '
@@ -146,6 +150,13 @@ def _settings(room) -> dict:
     return {**rules.default_settings(), **{k: v for k, v in stored.items() if k in rules.SETTINGS}}
 
 
+def _table(room, players) -> dict:
+    """The settings a round would start with now. What the host chose stays
+    stored when people leave, and holds again once enough are back."""
+    limits = rules.limits(len(players))
+    return {k: min(v, limits[k]['max']) for k, v in _settings(room).items()}
+
+
 def _pick(room):
     try:
         return json.loads(room.pick_json) if room.pick_json else None
@@ -156,6 +167,10 @@ def _pick(room):
 def _accomplices(room, players):
     return rules.resolve_accomplices(room.n_players, _dice_map(players), room.thief,
                                      _pick(room), json.loads(room.fallback_json or '[]'))
+
+
+def _role(room, user, accomplices=()) -> str:
+    return rules.role_of(user, room.thief, accomplices, room.scapegoat)
 
 
 # ── Rooms ────────────────────────────────────────────────────────────────────
@@ -201,8 +216,8 @@ def new_look(code: str, username: str, now=None):
 # ── The round ────────────────────────────────────────────────────────────────
 
 def set_settings(code: str, username: str, changes, now=None):
-    """The host sets the pace before a round: seconds per hour, talk time,
-    voting time. Waiting room only, so a round in play keeps the lengths it
+    """The host sets the table before a round: seconds per hour, talk time,
+    voting time, plain or advanced. Waiting room only, so a round in play keeps the lengths it
     started with."""
     def clean(room, changes):
         wanted = rules.clean_settings(_settings(room), changes)
@@ -231,19 +246,21 @@ def start_game(code: str, username: str, now=None):
             return None, 'ROOM_FULL'
 
         n = len(players)
-        d = rules.durations(_settings(room))
+        settings = _table(room, players)
+        d = rules.durations(settings)
         thief = _rng.choice(players).username
         fallback = [p.username for p in players if p.username != thief]
         _rng.shuffle(fallback)
+        scapegoat = _rng.choice(fallback) if settings['advanced'] else None
 
         won = s.execute(text(
             "UPDATE ct_rooms SET status = 'playing', round = round + 1, started_at = :t, "
-            'durations_json = :d, n_players = :n, thief = :thief, fallback_json = :fb, '
+            'durations_json = :d, n_players = :n, thief = :thief, scapegoat = :goat, fallback_json = :fb, '
             'pick_json = NULL, vote_at = NULL, result_at = NULL, discuss_extra = 0, '
             'updated_at = :u '
             "WHERE code = :c AND status = 'lobby' AND round = :r AND "
             '(SELECT COUNT(*) FROM ct_players WHERE room_code = :c) = :n'
-        ), {'t': now, 'd': json.dumps(d), 'n': n, 'thief': thief, 'fb': json.dumps(fallback),
+        ), {'t': now, 'd': json.dumps(d), 'n': n, 'thief': thief, 'goat': scapegoat, 'fb': json.dumps(fallback),
             'u': utcnow(),
             'c': code, 'r': room.round})
         # Same head count is not the same people: someone may have been sent out
@@ -451,7 +468,7 @@ def _memo(room, players, me, with_side: bool):
     }
     if with_side:
         acc, _how = _accomplices(room, players)
-        out['role'] = rules.final_role(me.username, room.thief, acc)
+        out['role'] = _role(room, me.username, acc)
         out['know'] = rules.knowledge(room.n_players, me.username, room.thief, acc)
     return out
 
@@ -459,7 +476,7 @@ def _memo(room, players, me, with_side: bool):
 def _result(room, players):
     dice = _dice_map(players)
     acc, how = _accomplices(room, players)
-    t = rules.tally({p.username: p.vote for p in players}, room.thief)
+    t = rules.tally({p.username: p.vote for p in players}, room.thief, room.scapegoat)
     t_hour = rules.thief_hour(dice[room.thief])
     night = []
     for h in rules.HOURS:
@@ -481,7 +498,7 @@ def _result(room, players):
         'total_votes': t['total'],
         'players': [{
             'username': p.username,
-            'role': rules.final_role(p.username, room.thief, acc),
+            'role': _role(room, p.username, acc),
             'dice': list(dice[p.username]),
             'vote': p.vote,
             'votes': t['counts'].get(p.username, 0),
@@ -508,8 +525,8 @@ def state(code: str, viewer: str, now=None) -> dict | None:
             'now': now,
             'min_players': rules.MIN_PLAYERS,
             'max_players': rules.MAX_PLAYERS,
-            'settings': _settings(room),
-            'limits': rules.SETTINGS,
+            'settings': _table(room, players),
+            'limits': rules.limits(len(players)),
             'extend': {'step': rules.EXTEND_STEP, 'max': rules.EXTEND_MAX,
                        'used': (room.discuss_extra or 0) if room.status == 'playing' else 0},
             'players': [{'username': p.username, 'display_name': p.display_name or p.username,
@@ -537,7 +554,7 @@ def state(code: str, viewer: str, now=None) -> dict | None:
         name = ph['name']
 
         if name == 'role':
-            out['me'] = {'role': 'thief' if viewer == room.thief else 'sleepy',
+            out['me'] = {'role': _role(room, viewer),
                          'dice': list(dice[viewer])}
         elif name == 'night':
             out['me'] = _night_view(room, dice, viewer, ph['hour'], me.peek_target)
@@ -553,7 +570,7 @@ def state(code: str, viewer: str, now=None) -> dict | None:
             out['me'] = mine
         elif name == 'recheck':
             acc, _how = _accomplices(room, players)
-            out['me'] = {'role': rules.final_role(viewer, room.thief, acc),
+            out['me'] = {'role': _role(room, viewer, acc),
                          'know': rules.knowledge(n, viewer, room.thief, acc),
                          'dice': list(dice[viewer])}
         elif name in ('discuss', 'vote'):

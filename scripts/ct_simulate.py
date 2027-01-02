@@ -3,7 +3,8 @@ ct_simulate.py
 Play whole rounds of Cheese Thief against ct_db with a fake clock and check
 every one against a second, independent reading of the rules.
 
-    python scripts/ct_simulate.py            # 200 rounds each for 4..8 players
+    python scripts/ct_simulate.py            # 200 rounds each for 4..8 players,
+                                             # and 200 advanced ones for 6..8
     python scripts/ct_simulate.py 500        # 500 each
 
 The database lives in memory; nothing under _data/ is touched.
@@ -53,7 +54,7 @@ def _deal(code):
         room = s.get(ct_db.CTRoom, code)
         rows = s.query(ct_db.CTPlayer).filter_by(room_code=code).all()
         dice = {p.username: [d for d in (p.die1, p.die2) if d] for p in rows}
-        return room.thief, dice, room.started_at
+        return room.thief, room.scapegoat, dice, room.started_at
 
 
 # ── The oracle ───────────────────────────────────────────────────────────────
@@ -62,7 +63,7 @@ def oracle_awake(dice, hour):
     return sorted(u for u, ds in dice.items() if hour in ds)
 
 
-def oracle_winner(thief, votes):
+def oracle_winner(thief, goat, votes):
     count = {}
     for v in votes.values():
         if v is not None:
@@ -71,6 +72,8 @@ def oracle_winner(thief, votes):
         return 'thief', [], count
     best = max(count.values())
     flipped = sorted(u for u in count if count[u] == best)
+    if goat is not None and count.get(goat) == best:
+        return 'scapegoat', flipped, count
     return ('sleepy' if thief in flipped else 'thief'), flipped, count
 
 
@@ -92,8 +95,9 @@ PACE = {'hour': {'min': 5, 'max': 30, 'step': 5},
         'vote': {'min': 15, 'max': 60, 'step': 15}}
 
 
-def play_round(n, rng, code=None, clock=None):
-    """Returns a small summary dict; raises AssertionError on any mismatch."""
+def play_round(n, rng, code=None, clock=None, advanced=False):
+    """Returns a small summary dict; raises AssertionError on any mismatch.
+    `advanced` is what the host asks for; below six people it must not count."""
     names = [f'p{i}' for i in range(n)]
     host = names[0]
     t = clock if clock is not None else 1_000_000.0
@@ -104,12 +108,14 @@ def play_round(n, rng, code=None, clock=None):
             assert err is None, err
     # the host sets a pace for this round; the round must keep to it
     pace = {k: rng.randrange(v['min'], v['max'] + 1, v['step']) for k, v in PACE.items()}
-    room, err = ct_db.set_settings(code, host, pace, now=t)
-    assert err is None and room['settings'] == pace, err
+    room, err = ct_db.set_settings(code, host, {**pace, 'advanced': int(advanced)}, now=t)
+    hides_goat = advanced and n in (6, 7, 8)
+    assert err is None and room['settings'] == {**pace, 'advanced': int(hides_goat)}, err
     room, err = ct_db.start_game(code, host, now=t)
     assert err is None, err
-    thief, dice, t0 = _deal(code)
+    thief, goat, dice, t0 = _deal(code)
     assert t0 == t
+    assert (goat in names and goat != thief) if hides_goat else goat is None
     d = room['config']['durations']
     assert {k: d[k] for k in pace} == pace
     took = min(dice[thief])
@@ -128,7 +134,8 @@ def play_round(n, rng, code=None, clock=None):
     for u in names:
         st = view(u, at(cursor + 1))
         assert st['phase']['name'] == 'role'
-        assert st['me'] == {'role': 'thief' if u == thief else 'sleepy', 'dice': dice[u]}
+        assert st['me'] == {'role': 'thief' if u == thief else 'scapegoat' if u == goat else 'sleepy',
+                            'dice': dice[u]}
     cursor += d['role']
     for u in names:
         st = view(u, at(cursor + 1))
@@ -208,9 +215,12 @@ def play_round(n, rng, code=None, clock=None):
     now = at(cursor + 1)
     roles = {u: view(u, now)['me'] for u in names}
     assert all(view(u, now)['phase']['name'] == 'recheck' for u in names)
-    accomplices = sorted(u for u in names if roles[u]['role'] == 'accomplice')
-    assert roles[thief]['role'] == 'thief'
-    assert [u for u in names if roles[u]['role'] == 'thief'] == [thief]
+    accomplices = sorted(roles[thief]['know']['accomplices'])
+    # a picked scapegoat is still the scapegoat, and the thief is told a name, not that
+    final = {u: 'thief' if u == thief else 'scapegoat' if u == goat
+             else 'accomplice' if u in accomplices else 'sleepy' for u in names}
+    assert {u: roles[u]['role'] for u in names} == final
+    assert all('scapegoat' not in str(roles[u]) for u in names if u != goat)
     if n == 4 or not pool:
         assert accomplices == []
     elif n == 5 and len(pool) == 1:
@@ -219,7 +229,6 @@ def play_round(n, rng, code=None, clock=None):
         assert len(accomplices) == NEED[n] and set(accomplices) <= set(pool)
         if chosen is not None:
             assert accomplices == sorted(chosen)
-    assert sorted(roles[thief]['know']['accomplices']) == accomplices
     for a in accomplices:
         know = roles[a]['know']
         assert sorted(know['accomplices']) == [x for x in accomplices if x != a]
@@ -264,7 +273,7 @@ def play_round(n, rng, code=None, clock=None):
         assert view(host, now + 1)['phase']['name'] == 'vote'
 
     # result
-    winner, flipped, count = oracle_winner(thief, votes)
+    winner, flipped, count = oracle_winner(thief, goat, votes)
     for u in names:
         st = view(u, end)
         assert st['phase']['name'] == 'result', st['phase']
@@ -279,26 +288,27 @@ def play_round(n, rng, code=None, clock=None):
             assert row['dice'] == dice[name] and row['vote'] == votes[name]
             assert row['votes'] == count.get(name, 0)
             assert row['flipped'] is (name in flipped)
-            assert row['role'] == ('thief' if name == thief else 'accomplice' if name in accomplices else 'sleepy')
+            assert row['role'] == final[name]
         for row in res['night']:
             assert sorted(row['awake']) == oracle_awake(dice, row['hour'])
             assert row['cheese_taken'] is (row['hour'] == took)
             if row['peek']:
                 assert peeks[row['peek']['by']] == row['peek']['target']
         assert sorted(r['peek']['by'] for r in res['night'] if r['peek']) == sorted(peeks)
-    return {'code': code, 'winner': winner, 'accomplices': len(accomplices),
+    return {'code': code, 'winner': winner, 'accomplices': len(accomplices), 'goat_picked': goat in accomplices,
             'end': end, 'host': host, 'abstain_all': not count}
 
 
-def run(games=200, sizes=(4, 5, 6, 7, 8), seed=20261224):
+def run(games=200, sizes=(4, 5, 6, 7, 8), seed=20261224, advanced=False):
     rng = random.Random(seed)
     report = {}
     for n in sizes:
-        wins = {'sleepy': 0, 'thief': 0}
-        code, clock, replays = None, 1_000_000.0, 0
+        wins = {'sleepy': 0, 'thief': 0, 'scapegoat': 0}
+        code, clock, replays, picked = None, 1_000_000.0, 0, 0
         for _ in range(games):
-            summary = play_round(n, rng, code=code, clock=clock)
+            summary = play_round(n, rng, code=code, clock=clock, advanced=advanced)
             wins[summary['winner']] += 1
+            picked += summary['goat_picked']
             # Every third round continues in the same room ("play again").
             if rng.random() < 0.33:
                 st, err = ct_db.play_again(summary['code'], summary['host'], now=summary['end'])
@@ -306,17 +316,17 @@ def run(games=200, sizes=(4, 5, 6, 7, 8), seed=20261224):
                 code, clock, replays = summary['code'], summary['end'] + 5, replays + 1
             else:
                 code, clock = None, 1_000_000.0
-        report[n] = {'games': games, **wins, 'replays': replays}
+        report[n] = {'games': games, **wins, 'replays': replays, 'goat_picked': picked}
     return report
 
 
 if __name__ == '__main__':
     count = int(sys.argv[1]) if len(sys.argv) > 1 else 200
     engine = use_temp_db()
-    result = run(count)
+    for label, result in (('plain', run(count)), ('advanced', run(count, sizes=(6, 7, 8), advanced=True))):
+        for size, row in result.items():
+            print(f"{size} players, {label}: {row['games']} rounds finished, "
+                  f"sleepyheads {row['sleepy']}, thief {row['thief']}, scapegoat {row['scapegoat']}, "
+                  f"{row['replays']} continued in the same room, scapegoat picked {row['goat_picked']} times")
     engine.dispose()
-    for size, row in result.items():
-        print(f"{size} players: {row['games']} rounds finished, "
-              f"sleepyheads {row['sleepy']}, thief {row['thief']}, "
-              f"{row['replays']} continued in the same room")
     print('all rounds reached a result and matched the independent check')
