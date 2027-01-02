@@ -771,10 +771,10 @@ async function focusCase() {
       await page.screenshot({path:path.join(out,`focus-1440-${theme}-${phase}.png`)})
       if (theme==='light'&&phase==='day') {
         assert.ok((await farmMotion(page)).running.length>0)
-        await page.evaluate(()=>{const d=document.createElement('div');d.style.height='3000px';document.querySelector('.farm-page').after(d);scrollTo(0,2500)}); await page.waitForTimeout(300)
-        assert.deepEqual((await farmMotion(page)).running,[],'a scene out of view is paused')
-        await page.evaluate(()=>scrollTo(0,0)); await page.waitForTimeout(300)
-        assert.ok((await farmMotion(page)).running.length>0,'and moves again in view')
+        await page.evaluate(()=>{const d=document.createElement('div');d.style.height='3000px';document.querySelector('.farm-page').after(d);scrollTo(0,2500)})
+        await page.locator('.farm-scene[data-offscreen]').waitFor({state:'attached'}); assert.deepEqual((await farmMotion(page)).running,[],'a scene out of view is paused')
+        await page.evaluate(()=>scrollTo(0,0))
+        await page.locator('.farm-scene:not([data-offscreen])').waitFor(); assert.ok((await farmMotion(page)).running.length>0,'and moves again in view')
       }
     } finally { await context.close() }
   }
