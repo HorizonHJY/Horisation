@@ -93,7 +93,7 @@
 @media (max-width: 575px) {
   .farm-scene { --farm-band: 76px; margin-inline: -18px; padding: calc(var(--farm-band) + 12px) 13px 40px; border-radius: 20px; }
   .farm-ui > .radio-inputs { margin-top: 12px; }
-  .farm-notice { min-height: 24px; padding: 3px 0; }
+  .farm-notice { min-height: 24px; padding: 3px 0; font-size: .8rem; line-height: 18px; } /* a friends' summary fits one line, so the field stays where it is */
   .farm-ui .farm-plot-tap { padding: 12px 7px; }
   .farm-shop-rows, .farm-stock-grid { grid-template-columns: minmax(0, 1fr); }
   .farm-warehouse .farm-panel-heading { flex-wrap: wrap; }

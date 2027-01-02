@@ -208,7 +208,7 @@ async function run(lang,width,theme) {
     assert.equal(await page.locator('.farm-eyebrow').count(),0,'the tagline is gone')
     // One field: beds touch their neighbours, and the backdrop is a drawing with a barn and a fence.
     assert.deepEqual(await page.evaluate(()=>{const r=n=>document.querySelector(`.farm-land[data-slot="${n}"]`).getBoundingClientRect();const a=r(0),b=r(1);return [Math.abs(b.left-a.left-a.width/2)<1&&Math.abs(b.top-a.top-a.height/2)<1,!!document.querySelector('.farm-backdrop .farm-fence-art')]}),[true,true],`${tag}: tiles sit edge to edge on the isometric grid and the backdrop is drawn`)
-    if(width===390) assert.ok((await page.locator('.farm-land[data-slot="0"]').boundingBox()).y<=(lang==='zh'?360:384),`${tag}: the field starts in the upper half of a phone screen`)
+    if(width===390){const top=(await page.locator('.farm-land[data-slot="0"]').boundingBox()).y;assert.ok(top<=(lang==='zh'?360:384),`${tag}: the field starts in the upper half of a phone screen, not at ${top}`)}
     assert.equal(await page.locator('.farm-grid').evaluate(e=>getComputedStyle(e).getPropertyValue('--cols').trim()),width===390?'3':'4')
     // Tiles keep their diamond (--tilt) without aspect-ratio (Safari 14).
     assert.deepEqual(await page.locator('.farm-land').first().evaluate(el=>{el.style.aspectRatio='auto';const r=el.getBoundingClientRect();el.style.aspectRatio='';return Math.abs(r.width*getComputedStyle(el).getPropertyValue('--tilt')-r.height)<1&&r.height>=44}),true,`${tag}: plot keeps its height without aspect-ratio`)
