@@ -33,7 +33,7 @@ async function open(lang, width, theme, { friends = FRIENDS, motion = 'reduce', 
     const reply = (data, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ ok: status < 400, ...data }) })
     if (endpoint === 'me') return reply({ plots: CROPS.map((crop, i) => plot(i, crop, i % 2 ? 'growing' : 'ripe')), coins: 1240, level: 3, warehouse_count: 23, warehouse_cap: 200, unlocked: CROPS, free_seeds: { durian: 0 }, items: { fertilizer: 2 }, steals_today: 0, steal_cap: 10, today: '2027-01-01' })
     if (endpoint === 'shop') return reply({ categories: [], prices_day: '2027-01-01' })
-    if (endpoint === 'log') return reply({ events: [] })
+    if (endpoint === 'log') return reply({ today: '2026-12-25', events: [] })
     if (endpoint === 'warehouse') return reply({ items: [], total: 23, cap: 200 })
     if (endpoint === 'friends') return state.failList ? reply({ code: 'RATE_LIMITED' }, 429) : reply({ friends })
     if (endpoint === 'steal_all') { await new Promise(r => setTimeout(r, state.slow)); return reply({ stolen: [{ slot: 0, crop: 'carrot', gained: 1 }], gained: 1, skipped: [] }) }
@@ -41,7 +41,7 @@ async function open(lang, width, theme, { friends = FRIENDS, motion = 'reduce', 
       if (state.slow) await new Promise(r => setTimeout(r, state.slow))
       const friend = friends.find(f => f.username === decodeURIComponent(endpoint.slice(2)))
       if (!friend) return reply({ code: 'FARM_NOT_VISIBLE' }, 404)
-      return reply({ owner: friend, plots: CROPS.map((crop, i) => plot(i, CROPS[(i + friends.indexOf(friend)) % 6], i < 4 ? 'ripe' : 'growing', { stealable: i < friend.steal_count, stolen_by_me: false })), steals_today: 2, steal_cap: 10 })
+      return reply({ owner: friend, plots: CROPS.map((crop, i) => plot(i, CROPS[(i + friends.indexOf(friend)) % 6], i < 4 ? 'ripe' : 'growing', { stealable: i < friend.steal_count, stolen_by_me: false, helpable: i >= 4 })), steals_today: 2, steal_cap: 10 })
     }
     throw new Error(`Unhandled farm mock: ${endpoint}`)
   })

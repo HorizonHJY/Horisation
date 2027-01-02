@@ -6,19 +6,21 @@ def _rhu(value):
 
 
 # slug -> bilingual names, category, growth hours, yield, unit price, seed cost,
-# one-time coin unlock (None for level-only crops), platform unlock level.
+# one-time coin unlock (None for level-only crops), platform unlock level. Coins per
+# hour, (yield * price - seed) / hours, rise a little with every unlock: 14 for the
+# carrot to 17 for cotton (tests/test_farm_config.py keeps the order).
 CROPS = {
-    'carrot': dict(zh='胡萝卜', en='Carrot', category='veg', hours=1, yield_=10, base_price=1, seed=0, unlock=0, unlock_level=None),
-    'wheat': dict(zh='小麦', en='Wheat', category='grain', hours=2, yield_=10, base_price=_rhu(2.4), seed=2, unlock=50, unlock_level=None),
-    'soybean': dict(zh='大豆', en='Soybean', category='oil', hours=4, yield_=10, base_price=_rhu(5.6), seed=10, unlock=150, unlock_level=None),
-    'corn': dict(zh='玉米', en='Corn', category='grain', hours=8, yield_=10, base_price=12, seed=20, unlock=400, unlock_level=None),
-    'rapeseed': dict(zh='油菜', en='Rapeseed', category='oil', hours=12, yield_=10, base_price=19, seed=30, unlock=800, unlock_level=None),
-    'sunflower': dict(zh='向日葵', en='Sunflower', category='cash', hours=16, yield_=10, base_price=26, seed=40, unlock=1500, unlock_level=None),
-    'cotton': dict(zh='棉花', en='Cotton', category='cash', hours=24, yield_=10, base_price=40, seed=60, unlock=3000, unlock_level=None),
-    'strawberry': dict(zh='草莓', en='Strawberry', category='fruit', hours=3, yield_=10, base_price=4, seed=4, unlock=None, unlock_level=2),
-    'watermelon': dict(zh='西瓜', en='Watermelon', category='fruit', hours=6, yield_=10, base_price=9, seed=15, unlock=None, unlock_level=3),
-    'grape': dict(zh='葡萄', en='Grape', category='fruit', hours=10, yield_=10, base_price=16, seed=25, unlock=None, unlock_level=4),
-    'mango': dict(zh='芒果', en='Mango', category='fruit', hours=20, yield_=10, base_price=33, seed=50, unlock=None, unlock_level=5),
+    'carrot': dict(zh='胡萝卜', en='Carrot', category='veg', hours=1, yield_=7, base_price=2, seed=0, unlock=0, unlock_level=None),
+    'wheat': dict(zh='小麦', en='Wheat', category='grain', hours=2, yield_=10, base_price=3, seed=1, unlock=50, unlock_level=None),
+    'soybean': dict(zh='大豆', en='Soybean', category='oil', hours=4, yield_=10, base_price=7, seed=10, unlock=150, unlock_level=None),
+    'corn': dict(zh='玉米', en='Corn', category='grain', hours=8, yield_=10, base_price=15, seed=26, unlock=400, unlock_level=None),
+    'rapeseed': dict(zh='油菜', en='Rapeseed', category='oil', hours=12, yield_=10, base_price=22, seed=28, unlock=800, unlock_level=None),
+    'sunflower': dict(zh='向日葵', en='Sunflower', category='cash', hours=16, yield_=10, base_price=30, seed=36, unlock=1500, unlock_level=None),
+    'cotton': dict(zh='棉花', en='Cotton', category='cash', hours=24, yield_=10, base_price=47, seed=62, unlock=3000, unlock_level=None),
+    'strawberry': dict(zh='草莓', en='Strawberry', category='fruit', hours=3, yield_=10, base_price=5, seed=5, unlock=None, unlock_level=2),
+    'watermelon': dict(zh='西瓜', en='Watermelon', category='fruit', hours=6, yield_=10, base_price=11, seed=17, unlock=None, unlock_level=3),
+    'grape': dict(zh='葡萄', en='Grape', category='fruit', hours=10, yield_=10, base_price=19, seed=30, unlock=None, unlock_level=4),
+    'mango': dict(zh='芒果', en='Mango', category='fruit', hours=20, yield_=10, base_price=38, seed=50, unlock=None, unlock_level=5),
     'durian': dict(zh='榴莲树', en='Durian Tree', category='fruit', hours=48, yield_=10, base_price=60, seed=500, unlock=None, unlock_level=6, fruit_every_hours=24, fruit_cycles=7),
 }
 for _slug, _config in CROPS.items():
@@ -46,11 +48,14 @@ WITHER_HOURS = 48
 PROTECT_MINUTES = 30
 WAREHOUSE_CAP = 200
 STEAL_AMOUNT = 1
-STEAL_DAILY_CAP = 10
+STEAL_DAILY_CAP = 10  # from each friend; there is no total over all of them
 OWNER_KEEP_RATIO = 0.5
-FERTILIZER = {'price': 20, 'minutes': 60}
+FERTILIZER = {'price': 20, 'minutes': 60}  # or half of the growing time, whichever is shorter
+# A friend's help: percent of the full growing time each, and how many friends can help one crop. Free, once per friend and crop.
+HELP_GROW_PCT = 6
+HELP_MAX = 3
 PRICE_JITTER = (0.90, 1.10)
-HOT_SALE_MULT = 1.20
+HOT_SALE_MULT = 1.50
 PRICE_HISTORY_DAYS = (7, 30)
 LOG_RETENTION_DAYS = 30
 STOLEN_NOTIFY_WINDOW_MIN = 60
@@ -87,6 +92,7 @@ def validate_config():
         assert all(type(value) is int for value in soil.values())
         assert soil['price'] > below['price'] and soil['bonus'] >= below['bonus']
         assert 0 < soil['hours_pct'] <= below['hours_pct']
+    assert HELP_GROW_PCT > 0 and HELP_MAX > 0 and HELP_GROW_PCT * HELP_MAX < 100
     assert 0 < PRICE_JITTER[0] <= PRICE_JITTER[1] and HOT_SALE_MULT >= 1
     assert WAREHOUSE_CAP >= max(c['yield'] for c in CROPS.values()) + SOILS[-1]['bonus']
 

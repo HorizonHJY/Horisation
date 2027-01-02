@@ -5,6 +5,7 @@ unlocks. Conditional UPDATEs and ledger inserts commit or roll back together.
 Days use Chicago; timestamps are naive UTC, like pet_db and xp_db.
 """
 
+from collections import Counter
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 import hashlib
@@ -18,7 +19,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 from Backend.Controller import farm_config as cfg, market_db, moderation_db, xp_db
-from Backend.Service.ai.service import today_key
+from Backend.Service.ai.service import BUSINESS_TZ, today_key
 
 
 def _utcnow():
@@ -114,6 +115,16 @@ class FarmSteal(Base):
         Index('ix_farm_steals_thief_day', 'thief', 'day'),
         {'sqlite_autoincrement': True},
     )
+
+
+class FarmHelp(Base):
+    """Who has helped the crop now on a plot. Rows of an earlier crop go with the next help there."""
+    __tablename__ = 'farm_helps'
+    owner = Column(String(100), primary_key=True)
+    slot = Column(Integer, primary_key=True)
+    crop_seq = Column(Integer, primary_key=True)
+    helper = Column(String(100), primary_key=True)
+    created_at = Column(DateTime, nullable=False, default=_utcnow)
 
 
 class FarmLog(Base):
@@ -444,8 +455,7 @@ def _me_snapshot(s, owner, level, day):
         'free_seeds': {'durian': next((r.free_seeds for r in unlocks if r.crop == 'durian'), 0)},
         'items': {'fertilizer': s.scalar(select(FarmItem.quantity).where(
             FarmItem.owner == owner, FarmItem.item_type == 'fertilizer')) or 0},
-        'steals_today': _steals_today(s, owner, day),
-        'steal_cap': cfg.STEAL_DAILY_CAP, 'today': day,
+        'today': day,
         'tree_pits': [{'slot': slot, 'level': pit['level'], 'crops': list(pit['crops']), 'unlocked': level >= pit['level']}
                       for slot, pit in cfg.TREE_PITS.items()],
         'soils': cfg.SOILS,
@@ -681,7 +691,7 @@ def plant(owner, slot, slug):
         first_carrot = slug == 'carrot' and s.scalar(select(FarmPlot.slot).where(
             FarmPlot.owner == owner, FarmPlot.crop_seq != 0).limit(1)) is None
         soil = cfg.SOILS[row.soil]
-        ready = now + (timedelta(seconds=60) if first_carrot else timedelta(hours=c['hours']) * soil['hours_pct'] / 100)
+        ready = now + (timedelta(seconds=60) if first_carrot else _grow_time(slug, row.soil))
         total = c['yield'] + soil['bonus']
         changed = s.execute(update(FarmPlot).where(
             FarmPlot.owner == owner, FarmPlot.slot == slot, FarmPlot.crop.is_(None),
@@ -802,6 +812,25 @@ def uproot(owner, slot, crop_seq):
         return {**_me_snapshot(s, owner, level, day), 'uprooted': {'slot': slot, 'crop': slug}}
 
 
+def _grow_time(slug, soil, fruits_taken=0):
+    """From seed to ripe on this soil; for a later fruit of a tree, from one fruit to the next."""
+    c = cfg.CROPS[slug]
+    return (timedelta(hours=c['hours']) * cfg.SOILS[soil]['hours_pct'] / 100 if not fruits_taken
+            else timedelta(hours=c['fruit_every_hours']))
+
+
+def _sooner(row, delta, now):
+    """The columns that make a growing crop ready `delta` sooner."""
+    values = {'updated_at': now}
+    if row.crop == 'durian':
+        values['next_fruit_at'] = row.next_fruit_at - delta
+        if row.fruits_taken == 0:
+            values['ready_at'] = row.ready_at - delta
+    else:
+        values.update(ready_at=row.ready_at - delta, wither_at=row.wither_at - delta)
+    return values
+
+
 def use_fertilizer(owner, slot):
     _validate_slot(slot)
     day, level = today_key(), _level(owner)
@@ -821,20 +850,14 @@ def use_fertilizer(owner, slot):
             FarmItem.quantity >= 1).values(quantity=FarmItem.quantity - 1))
         if used.rowcount != 1:
             raise FarmError('NO_ITEM', 'No fertilizer in inventory.')
-        # A carrot on better soil grows in less than the fertilizer's hour: never ripe before it was planted.
-        delta = min(timedelta(minutes=cfg.FERTILIZER['minutes']), ready - row.planted_at)
-        values = dict(fertilizer_used=1, updated_at=now)
-        if row.crop == 'durian':
-            values['next_fruit_at'] = ready - delta
-            if row.fruits_taken == 0:
-                values['ready_at'] = row.ready_at - delta
-        else:
-            values.update(ready_at=ready - delta, wither_at=row.wither_at - delta)
+        # At most half of the growing time, or a short crop would be ripe at once, again and again. The 60-second
+        # first carrot is shorter still: never ripe before it was planted.
+        delta = min(timedelta(minutes=cfg.FERTILIZER['minutes']), _grow_time(row.crop, row.soil, row.fruits_taken) / 2, ready - row.planted_at)
         ready_column = FarmPlot.next_fruit_at if row.crop == 'durian' else FarmPlot.ready_at
         changed = s.execute(update(FarmPlot).where(
             FarmPlot.owner == owner, FarmPlot.slot == slot, FarmPlot.crop_seq == row.crop_seq,
             FarmPlot.crop.isnot(None), ready_column == ready, ready_column > now,
-            FarmPlot.fertilizer_used == 0).values(**values))
+            FarmPlot.fertilizer_used == 0).values(fertilizer_used=1, **_sooner(row, delta, now)))
         if changed.rowcount != 1:
             raise FarmError('ITEM_ALREADY_USED', 'This crop cycle has already changed.')
         return {**_me_snapshot(s, owner, level, day), 'new_ready_at': _iso(ready - delta)}
@@ -849,9 +872,44 @@ def _require_visible(viewer, owner):
         raise FarmError('FARM_NOT_VISIBLE', 'Farm not found.', 404)
 
 
-def _steals_today(s, thief, day):
+def _log_visit(s, owner, actor, kind, amount, now, slot=None, crop=None):
+    """What a friend did on the owner's farm, for the owner's log. Returns the row's id."""
+    return s.execute(insert(FarmLog).values(owner=owner, actor=actor, kind=kind, slot=slot,
+                                            crop=crop, amount=amount, created_at=now)).inserted_primary_key[0]
+
+
+def _helpable(s, helper, owner, rows, now):
+    """The growing plots this friend can still help: not yet theirs, and with a place left."""
+    helpers = {}
+    for slot, crop_seq, name in s.execute(select(FarmHelp.slot, FarmHelp.crop_seq, FarmHelp.helper).where(FarmHelp.owner == owner)):
+        helpers.setdefault((slot, crop_seq), set()).add(name)
+    return [row for row in rows if plot_state(row, now) == 'growing'
+            and len(names := helpers.get((row.slot, row.crop_seq), ())) < cfg.HELP_MAX and helper not in names]
+
+
+def help_grow(helper, owner):
+    """Every growing plot of a friend's farm HELP_GROW_PCT of its full growing time sooner,
+    never past ripe. Free; each crop takes it from HELP_MAX friends, once from each."""
+    _require_visible(helper, owner)
+    with _write_session() as s:
+        now = _utcnow()
+        rows = _helpable(s, helper, owner, _settle_owner(s, owner, now), now)
+        if not rows:
+            raise FarmError('NOTHING_TO_HELP', 'Nothing on this farm can be fertilized right now.')
+        for row in rows:
+            delta = min(_grow_time(row.crop, row.soil, row.fruits_taken) * cfg.HELP_GROW_PCT / 100, _ready(row) - now)
+            s.execute(update(FarmPlot).where(FarmPlot.owner == owner, FarmPlot.slot == row.slot)
+                      .values(**_sooner(row, delta, now)))
+            s.execute(delete(FarmHelp).where(FarmHelp.owner == owner, FarmHelp.slot == row.slot, FarmHelp.crop_seq != row.crop_seq))
+            s.execute(insert(FarmHelp).values(owner=owner, slot=row.slot, crop_seq=row.crop_seq, helper=helper, created_at=now))
+        log_id = _log_visit(s, owner, helper, 'help', len(rows), now)
+        purge_log(s, owner, now)
+        return {'helped': [row.slot for row in rows], 'percent': cfg.HELP_GROW_PCT, '_log_id': log_id, '_at': now}
+
+
+def _steals_today(s, thief, owner, day):
     return s.scalar(select(func.count()).select_from(FarmSteal).where(
-        FarmSteal.thief == thief, FarmSteal.day == day))
+        FarmSteal.thief == thief, FarmSteal.day == day, FarmSteal.owner == owner))
 
 
 def _take_one(s, thief, owner, slot, now, day):
@@ -870,8 +928,8 @@ def _take_one(s, thief, owner, slot, now, day):
             index_elements=['thief', 'owner', 'slot', 'crop_seq']))
     if result.rowcount != 1:
         raise FarmError('ALREADY_STOLEN', 'You already stole from this crop cycle.', 409)
-    if _steals_today(s, thief, day) > cfg.STEAL_DAILY_CAP:
-        raise FarmError('DAILY_LIMIT', 'Daily steal limit reached.', 429, cap=cfg.STEAL_DAILY_CAP)
+    if _steals_today(s, thief, owner, day) > cfg.STEAL_DAILY_CAP:
+        raise FarmError('DAILY_LIMIT', 'Daily limit for this friend reached.', 429, cap=cfg.STEAL_DAILY_CAP)
     slug = row.crop
     ready_column = FarmPlot.next_fruit_at if slug == 'durian' else FarmPlot.ready_at
     changed = s.execute(update(FarmPlot).where(
@@ -882,9 +940,7 @@ def _take_one(s, thief, owner, slot, now, day):
     if changed.rowcount != 1:
         raise FarmError('OWNER_PROTECTED', 'The owner keeps at least half the crop.', 409)
     _add_to_warehouse(s, thief, slug, cfg.STEAL_AMOUNT)
-    log = s.execute(insert(FarmLog).values(owner=owner, actor=thief, kind='steal',
-        slot=slot, crop=slug, amount=cfg.STEAL_AMOUNT, created_at=now))
-    return slug, log.inserted_primary_key[0]
+    return slug, _log_visit(s, owner, thief, 'steal', cfg.STEAL_AMOUNT, now, slot, slug)
 
 
 def _require_theft_allowed(thief, owner):
@@ -897,8 +953,8 @@ def _theft_result(s, thief, owner, now, day, log_id):
     """The part both routes answer, plus the private keys the notification needs."""
     purge_log(s, owner, now)
     purge_steals(s, thief, now)
-    return {'steals_today': _steals_today(s, thief, day), 'warehouse_count': _warehouse_count(s, thief),
-            '_log_id': log_id, '_stolen_at': now, '_day': day}
+    return {'steals_today': _steals_today(s, thief, owner, day), 'warehouse_count': _warehouse_count(s, thief),
+            '_log_id': log_id, '_at': now, '_day': day}
 
 
 def steal(thief, owner, slot):
@@ -952,35 +1008,44 @@ def purge_steals(s, thief, now):
         FarmSteal.created_at < now - timedelta(days=cfg.LOG_RETENTION_DAYS)))
 
 
-def should_notify_stolen(owner, thief, now=None, log_id=None):
-    now = now or _utcnow()
+def should_notify(owner, actor, kind, now, log_id):
+    """One notice per friend and kind of visit in each window: only when no earlier row is in it."""
     with Session() as s:
-        if log_id is None:
-            log_id = s.scalar(select(func.max(FarmLog.id)).where(
-                FarmLog.owner == owner, FarmLog.actor == thief, FarmLog.kind == 'steal'))
-        if log_id is None:
-            return False
         return s.scalar(select(FarmLog.id).where(
-            FarmLog.owner == owner, FarmLog.actor == thief, FarmLog.kind == 'steal',
+            FarmLog.owner == owner, FarmLog.actor == actor, FarmLog.kind == kind,
             FarmLog.created_at > now - timedelta(minutes=cfg.STOLEN_NOTIFY_WINDOW_MIN),
             FarmLog.id < log_id).limit(1)) is None
 
 
-def list_log(owner, limit=50):
+def _number(value, default):
     try:
-        limit = max(1, min(100, int(limit)))
+        return max(0, min(2 ** 31, int(value)))
     except (TypeError, ValueError, OverflowError):
-        limit = 50
+        return default
+
+
+def list_log(owner, limit=50, since=0):
+    """What happened on the farm, newest first: one event per person, Chicago day and kind,
+    with its totals. `since` leaves out the rows up to that id; an event's id is its newest row's."""
+    limit, since = min(100, _number(limit, 50)) or 1, _number(since, 0)
     with Session() as s:
-        rows = list(s.scalars(select(FarmLog).where(FarmLog.owner == owner,
-            FarmLog.created_at >= _utcnow() - timedelta(days=cfg.LOG_RETENTION_DAYS))
-            .order_by(FarmLog.created_at.desc(), FarmLog.id.desc()).limit(limit)))
-        events = [{key: getattr(r, key) for key in ('id', 'actor', 'kind', 'slot', 'crop', 'amount')}
-                  | {'created_at': _iso(r.created_at)} for r in rows]
-    identities = market_db.identities({r['actor'] for r in events})
-    for row in events:
-        row['actor_display'] = identities.get(row['actor'], {}).get('display_name', 'Member')
-    return {'events': events}
+        rows = s.execute(select(FarmLog.id, FarmLog.actor, FarmLog.kind, FarmLog.crop, FarmLog.amount, FarmLog.created_at).where(
+            FarmLog.owner == owner, FarmLog.id > since, FarmLog.created_at >= _utcnow() - timedelta(days=cfg.LOG_RETENTION_DAYS))
+            .order_by(FarmLog.created_at.desc(), FarmLog.id.desc())).all()
+    events = {}
+    for row in rows:
+        day = row.created_at.replace(tzinfo=timezone.utc).astimezone(BUSINESS_TZ).date().isoformat()
+        event = events.setdefault((day, row.actor, row.kind), {
+            'id': row.id, 'day': day, 'actor': row.actor, 'kind': row.kind, 'amount': 0, 'crops': Counter(), 'created_at': _iso(row.created_at)})
+        event['id'] = max(event['id'], row.id)
+        event['amount'] += row.amount
+        if row.crop:
+            event['crops'][row.crop] += row.amount
+    events = list(events.values())[:limit]
+    identities = market_db.identities({e['actor'] for e in events})
+    return {'today': today_key(), 'events': [
+        {**e, 'crops': [{'crop': crop, 'n': n} for crop, n in e['crops'].most_common()],
+         'actor_display': identities.get(e['actor'], {}).get('display_name', 'Member')} for e in events]}
 
 
 def _open_to_theft(row, now, taken):
@@ -1003,13 +1068,15 @@ def friend_farm(viewer, owner):
         rows = _settle_owner(s, owner, now)
         taken = set(s.execute(select(FarmSteal.slot, FarmSteal.crop_seq).where(
             FarmSteal.thief == viewer, FarmSteal.owner == owner)).all())
-        count = _steals_today(s, viewer, day)
+        count = _steals_today(s, viewer, owner, day)
         has_space = _warehouse_count(s, viewer) < cfg.WAREHOUSE_CAP
+        helpable = {row.slot for row in _helpable(s, viewer, owner, rows, now)}
         plots = []
         for row in rows:
             plot = _plot_dict(row, now)
             stolen = (row.slot, row.crop_seq) in taken
             plot['stolen_by_me'] = stolen
+            plot['helpable'] = row.slot in helpable
             plot['stealable'] = has_space and count < cfg.STEAL_DAILY_CAP and _open_to_theft(row, now, stolen)
             for key in ('yield_left', 'yield_total', 'fertilizer_used'):
                 del plot[key]
@@ -1019,9 +1086,9 @@ def friend_farm(viewer, owner):
 
 
 def friends_overview(viewer):
-    """`steal_count`: plots the viewer can take from. Their own limits (day, warehouse) show on the farm itself."""
+    """`steal_count`: plots the viewer can still take from today. A full warehouse shows on the farm itself."""
     names = moderation_db.visitable_friends(viewer)
-    identities = market_db.identities(names)
+    identities, day = market_db.identities(names), today_key()
     with Session() as s:
         now = _utcnow()
         taken = set(s.execute(select(FarmSteal.owner, FarmSteal.slot, FarmSteal.crop_seq).where(
@@ -1031,6 +1098,8 @@ def friends_overview(viewer):
         for row in s.scalars(select(FarmPlot).where(FarmPlot.owner.in_(names)).order_by(FarmPlot.owner, FarmPlot.slot)):
             if _open_to_theft(row, now, (row.owner, row.slot, row.crop_seq) in taken):
                 counts[row.owner] += 1
+        used = dict(s.execute(select(FarmSteal.owner, func.count()).where(
+            FarmSteal.thief == viewer, FarmSteal.day == day, FarmSteal.owner.in_(names)).group_by(FarmSteal.owner)).all())
         friends = [{**identities.get(name, {'username': name, 'display_name': 'Member', 'avatar_url': None}),
-                    'steal_count': count} for name, count in counts.items()]
+                    'steal_count': min(count, max(0, cfg.STEAL_DAILY_CAP - used.get(name, 0)))} for name, count in counts.items()]
     return {'friends': sorted(friends, key=lambda r: (not r['steal_count'], r['display_name'], r['username']))}

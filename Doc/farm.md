@@ -51,27 +51,32 @@ Verification: [follow-up evidence](fix-shots/20261220-farm-prices/verification.m
 
 `Backend/Controller/farm_config.py` is the single source of tuning values.
 All coins and unit prices are integers. `_rhu(x) = int(x + 0.5)` rounds
-nonnegative values half up, not Python's banker rounding. A cycle yields 10.
+nonnegative values half up, not Python's banker rounding. A cycle yields 10, a
+carrot cycle 7 (`'yield'` in the crop's row).
 
 | Crop | Category | Hours | Base unit price | Seed cost | Coin unlock / level |
 | --- | --- | ---: | ---: | ---: | --- |
-| carrot / 胡萝卜 | veg | 1 | 1 | 0 | Free by default |
-| wheat / 小麦 | grain | 2 | 2 | 2 | 50 |
-| soybean / 大豆 | oil | 4 | 6 | 10 | 150 |
-| corn / 玉米 | grain | 8 | 12 | 20 | 400 |
-| rapeseed / 油菜 | oil | 12 | 19 | 30 | 800 |
-| sunflower / 向日葵 | cash | 16 | 26 | 40 | 1500 |
-| cotton / 棉花 | cash | 24 | 40 | 60 | 3000 |
-| strawberry / 草莓 | fruit | 3 | 4 | 4 | L2 only |
-| watermelon / 西瓜 | fruit | 6 | 9 | 15 | L3 only |
-| grape / 葡萄 | fruit | 10 | 16 | 25 | L4 only |
-| mango / 芒果 | fruit | 20 | 33 | 50 | L5 only |
+| carrot / 胡萝卜 | veg | 1 | 2 | 0 | Free by default |
+| wheat / 小麦 | grain | 2 | 3 | 1 | 50 |
+| soybean / 大豆 | oil | 4 | 7 | 10 | 150 |
+| corn / 玉米 | grain | 8 | 15 | 26 | 400 |
+| rapeseed / 油菜 | oil | 12 | 22 | 28 | 800 |
+| sunflower / 向日葵 | cash | 16 | 30 | 36 | 1500 |
+| cotton / 棉花 | cash | 24 | 47 | 62 | 3000 |
+| strawberry / 草莓 | fruit | 3 | 5 | 5 | L2 only |
+| watermelon / 西瓜 | fruit | 6 | 11 | 17 | L3 only |
+| grape / 葡萄 | fruit | 10 | 19 | 30 | L4 only |
+| mango / 芒果 | fruit | 20 | 38 | 50 | L5 only |
 | durian / 榴莲树 | fruit | 48 | 60 | 500 | L6 only |
 
-Net hourly income is `(10 × base_price − seed) / hours` for ordinary crops.
-The approved coin table is **not strictly monotonic** (wheat < carrot;
-cotton < sunflower). Tests preserve the exact table and income bands rather
-than change the approved numbers to satisfy the plan's monotonicity wording.
+Net hourly income is `(yield × base_price − seed) / hours` for ordinary crops. Since
+2027-01-02 it **never falls along the unlock order** (coin order and level order each):
+carrot 14, wheat 14.5, soybean 15, corn 15.5, rapeseed 16, sunflower 16.5, cotton 17;
+strawberry 15, watermelon 15.5, grape 16, mango 16.5, durian about 19. A test holds the
+order. On soil 2 and 3, where whole units are rounded, carrot is a little ahead of wheat.
+A crop that was already growing at the change keeps the yield it was planted with, and
+stock in a warehouse sells at the day's price. A day's prices are stored when first read,
+so new base prices start with the next Chicago day.
 Durian's seven 24-hour fruit cycles yield about 17 coins/hour after
 the 48-hour growth period; its growth state machine is described below.
 
@@ -82,9 +87,10 @@ the 48-hour growth period; its growth state machine is described below.
 | `TREE_PITS`, `TREE_CROPS` | The two tree places (slot 12 mango at level 5, slot 13 durian at level 6). The planting limits `SAME_CROP_LIMIT` / `DURIAN_LIMIT` were removed 2026-12-24 |
 | `WITHER_HOURS`, `PROTECT_MINUTES` | 48-hour collection / 30-minute steal protection windows |
 | `WAREHOUSE_CAP` | 200 produce units; fertilizer is separate inventory |
-| `STEAL_AMOUNT`, `STEAL_DAILY_CAP`, `OWNER_KEEP_RATIO` | 1 per steal, 10/day, retain at least ceil(half the yield) |
-| `FERTILIZER` | Buy for 20 coins; use shortens growth by 60 minutes |
-| `PRICE_JITTER`, `HOT_SALE_MULT` | Ordinary prices ×0.90–1.10, exactly one hot crop ×1.20; floor at 1 |
+| `STEAL_AMOUNT`, `STEAL_DAILY_CAP`, `OWNER_KEEP_RATIO` | 1 per steal, 10 a day **from each friend** (no total over all friends), retain at least ceil(half the yield) |
+| `HELP_GROW_PCT`, `HELP_MAX` | A friend's free help: 6% of the crop's full growing time per plot, at most 3 times per cycle (18%), once per friend |
+| `FERTILIZER` | Buy for 20 coins; use shortens growth by 60 minutes, at most by half of that crop's growing time |
+| `PRICE_JITTER`, `HOT_SALE_MULT` | Ordinary prices ×0.90–1.10, exactly one hot crop ×1.50; floor at 1 |
 | `LOG_RETENTION_DAYS` | Log/steal retention 30 days, owner-/thief-scoped cleanup on log writes |
 | `STOLEN_NOTIFY_WINDOW_MIN` | Stolen-notification collapse window 60 minutes |
 | `SHOP_CATEGORIES` | veg / grain / oil / cash / fruit / items, in this order |
@@ -115,7 +121,7 @@ carry `farm_xp_awarded` and `xp_delta` (5 or 0). No second XP guard table exists
 
 ## Tables and transaction boundary
 
-All ten tables are additive in the shared `_data/market.db`, with their own
+All eleven tables are additive in the shared `_data/market.db`, with their own
 SQLAlchemy engine and WAL mode. `init_farm_db()` runs `create_all()` followed
 by the guarded `_migrate_columns()` seam (first used for `soil`, 2026-12-29), after `init_pet_db()`.
 
@@ -128,6 +134,7 @@ by the guarded `_migrate_columns()` seam (first used for `soil`, 2026-12-29), af
 | `farm_items` | `(owner, item_type)`; fertilizer quantity |
 | `farm_crop_unlocks` | `(owner, crop)`; coins/level source, free saplings, unlocked_at |
 | `farm_steals` | Autoincrement `id`; thief/owner/slot/crop_seq, crop, amount, Chicago day |
+| `farm_helps` | `(owner, slot, crop_seq, helper)`; one friend's fertilizer on one crop cycle, created_at. Rows of older cycles go when the plot is helped again |
 | `farm_log` | Autoincrement `id`; owner/actor/kind, slot/crop/amount, created_at |
 | `farm_daily_prices` | `(day, crop)`; persisted integer price and hot flag |
 | `farm_purchases` | `(owner, token)`; one completed purchase: item, result JSON, cost, created_at |
@@ -177,12 +184,13 @@ Identity comes exclusively from `request.current_user`, never the request body.
 | POST | `/api/farm/harvest_all` | No body → updated Me + `harvested:[{slot,crop,gained}],skipped:[{slot,code}],gained,farm_xp_awarded,xp_delta`; 400 `NOTHING_RIPE`, 409 `WAREHOUSE_FULL` when no plot fits |
 | POST | `/api/farm/steal` | `{owner,slot}` → `gained:1,crop,yield_left_hidden:true,steals_today,warehouse_count,farm_xp_awarded,xp_delta`; never the owner's yield |
 | POST | `/api/farm/steal_all` | `{owner}` → `stolen:[{slot,crop,gained:1}],skipped:[{slot,code}],gained,steals_today,warehouse_count,farm_xp_awarded,xp_delta`; nothing taken: 429 `DAILY_LIMIT`, 409 `WAREHOUSE_FULL` or 400 `NOTHING_TO_STEAL` |
+| POST | `/api/farm/help` | `{owner}` → `helped:[slot],percent:6`; every growing plot of a friend at once, free; 400 `NOTHING_TO_HELP`, 404 `FARM_NOT_VISIBLE` |
 | POST | `/api/farm/use_item` | `{item_type:'fertilizer',slot}` → updated Me + `new_ready_at` |
 | POST | `/api/farm/upgrade_plot` | `{slot,soil}` (`soil` = the level the plot has now) → updated Me + `upgraded:{slot,soil},cost` |
 | POST | `/api/farm/uproot` | `{slot,crop_seq}` → updated Me + `uprooted:{slot,crop}`; growing crops only, nothing refunded |
 | GET | `/api/farm/friends` | `friends:[{username,display_name,avatar_url,steal_count}]`, plots to take from first; no blocked pairs |
 | GET | `/api/farm/u/<username>` | `owner:{username,display_name},plots,steals_today,steal_cap`; friends only, no self |
-| GET | `/api/farm/log?limit=50` | Own `events:[{id,actor,actor_display,kind,slot,crop,amount,created_at}]`; newest first, 30-day window, limit clamped to 1–100 |
+| GET | `/api/farm/log?limit=50&since=` | Own `today,events:[{id,day,actor,actor_display,kind,amount,crops:[{crop,n}],created_at}]`: one per person, Chicago day and kind, `id` and `created_at` of its newest row; `since` counts only rows after that id. Newest first, 30-day window, limit (events, not rows) clamped to 1–100 |
 
 `bought` is `{item_type:'plot',slot}`, `{item_type:'unlock',crop}`, or
 `{item_type:'fertilizer',quantity}`. Fertilizer quantity must be a positive JSON
@@ -265,7 +273,7 @@ L6 planting consumes its free sapling atomically and records ledger
 `buy_seed / durian:free / delta=0`; later saplings cost 500 coins.
 
 Fertilizer consumes one item per plot/cycle, only while growing, and subtracts
-60 minutes in Python. Normal crops move both ready and wither timestamps;
+60 minutes in Python, at most half of the crop's full growing time. Normal crops move both ready and wither timestamps;
 durian saplings move ready and next-fruit together, later waits move only
 next-fruit. The new ready time may be in the past. Steal protection is always
 30 minutes after that new ready time, not after the item-use request.
@@ -273,7 +281,7 @@ next-fruit. The new ready time may be in the past. Steal protection is always
 ## Theft, visibility and concurrency
 
 A friend steals 1 unit once per `(thief,owner,slot,crop_seq)`, no more than
-10 times per Chicago day, only after the 30-minute protection window. The
+10 times per Chicago day from one owner, only after the 30-minute protection window. The
 owner retains at least `ceil(yield_total / 2)` (normally 5); a sixth distinct
 thief is rejected. Both harvest and theft check **total** warehouse capacity
 200, then use an atomic stock upsert. Full storage rolls back the entire
@@ -284,6 +292,14 @@ ripe plot of one friend in slot order. `farm_db._take_one` is the per-plot step 
 shares with `/steal`, so every rule above holds for each plot. Each plot has its own
 savepoint inside one `BEGIN IMMEDIATE`: a refused plot leaves nothing behind and is
 reported in `skipped` with its code. A durian gives one per cycle.
+
+`/help` (2027-01-02) is the other thing one tap does on a friend's farm. `_helpable` picks
+the growing plots with fewer than `HELP_MAX` rows in `farm_helps` for the current
+`crop_seq` and none by this friend; `friend_farm` marks the same plots `helpable`. Each
+becomes ready `HELP_GROW_PCT` of its full growing time (after soil) sooner, never before
+now. It costs nothing, pays nothing, gives no XP and leaves the owner's own
+`fertilizer_used` alone. The row's primary key and the write lock keep two taps or two
+friends at once inside the limits.
 
 Every mutation starts `BEGIN IMMEDIATE` before its reads, and conditional
 plot/item/stock updates check rowcount. This also serializes same-crop counts
@@ -300,12 +316,12 @@ Self farm visits, strangers and either-direction blocks return the same
 `yield_total`, `yield_left` and `fertilizer_used`; add `stealable` and
 `stolen_by_me`. `steal_count` in the friend list counts the plots that are ripe, past
 protection, above the owner's minimum and not yet taken from by the visitor
-(`_open_to_theft`); `stealable` on a farm additionally checks the visitor's daily cap
+(`_open_to_theft`); `stealable` on a farm additionally checks the visitor's cap for this friend
 and storage. Who may be visited is `moderation_db.visitable_friends`, one rule for the
 list and the farm itself. Names use display name or `Member`, never a
 login-name presentation fallback. Identity queries select only public fields.
 
-Additional errors: 400 `BAD_SLOT`, `NOTHING_TO_STEAL`, `PLOT_NOT_EMPTY`, `UNKNOWN_CROP`,
+Additional errors: 400 `BAD_SLOT`, `NOTHING_TO_STEAL`, `NOTHING_TO_HELP`, `PLOT_NOT_EMPTY`, `UNKNOWN_CROP`,
 `TREE_NEEDS_PIT`, `PIT_WRONG_CROP`, `NOT_RIPE`, `PLOT_EMPTY`, `BAD_ITEM`,
 `ALREADY_RIPE`, `ITEM_ALREADY_USED`, `NO_ITEM`, `BAD_EVENT`; 403 `CROP_LOCKED`,
 `PROTECTED` (`until`), `SELF_STEAL`; 404 `PLOT_LOCKED`, `FARM_NOT_VISIBLE`;
@@ -316,7 +332,8 @@ Insufficient seed coins preserve 402 `INSUFFICIENT_COINS` (`need`,`have`).
 
 ## Activity and stolen notifications
 
-Successful theft writes the owner's named log. Market clicks write the
+Successful theft and help write the owner's named log; `/log` adds the rows up to one
+event per person, Chicago day and kind before it applies its limit. Market clicks write the
 actor's own log. Logs older than 30 days are deleted on log writes for that
 owner; stale steal rows are purged for the acting thief on theft/event writes.
 These filters use existing owner/thief indexes, not a global growing-table
@@ -324,11 +341,12 @@ scan. `/log` independently filters the 30-day window, so an inactive owner's
 old records are never returned. No anonymous activity, friend-feed merge, or
 new analytics tables are added.
 
-After commit, `/steal` and `/steal_all` check preceding steal log IDs (before the
+After commit, `/steal`, `/steal_all` and `/help` check preceding log IDs of the same kind (before the
 first of the batch) within 60 minutes for that exact `(thief,owner)`. Passing the committed log ID prevents two racing
 requests from both seeing the other as the current event. Only the first
 emits `farm_stolen {thief,thief_display,count,slot,crop}` to `user_<owner>`: one
-notice per batch, `count` crops, `slot` and `crop` of the first one.
+notice per batch, `count` crops, `slot` and `crop` of the first one. Help emits
+`farm_helped {helper,helper_display,count}` the same way, with push tag `farm-helped-<helper>`.
 Any intervening theft extends the sliding suppression window. The existing
 `_push_if_offline` sends `{title,body,url:'/farm',tag:'farm-stolen-<thief>'}`
 with `sender=thief` (preserving the push helper's block check). Online owners
@@ -632,12 +650,13 @@ lead home.
   on hover (crop, stage, times; "you took one" or the end of protection), never the
   plot menu. It never shows a yield: the payload has none and `plotDetails(…, visitor)`
   would not read it.
-- One button, `StealAll` in `HarvestAll.jsx` (it shares `BatchBar` with `HarvestAll`). It
-  always stays; when nothing can be taken it is disabled and the line under the farm's
+- Two buttons, steal and fertilize, `VisitBar` in `HarvestAll.jsx` (it shares `BatchBar`
+  with `HarvestAll`). They always stay; the second is off when no plot is `helpable`, and
+  when nothing can be taken the first is disabled and the line under the farm's
   name, beside today's count, says why (nothing to take, day's limit, full warehouse).
-- Below 1024px the button is sticky, 82px above the bottom on a phone so the glass dock
-  never covers it. Only the button floats: its answer is in the flow below it and scrolls
-  itself clear of the dock, so nothing else covers the land. On a desktop the button keeps
+- Below 1024px the buttons are sticky, 82px above the bottom on a phone so the glass dock
+  never covers them. Only the buttons float: the answer is in the flow below it and scrolls
+  itself clear of the dock, so nothing else covers the land. On a desktop the buttons keep
   the middle of the bar and the answer takes the right.
 - Tree pits stand where the visitor's own do (`me.tree_pits`); a pit the friend has not
   opened, and wild ground, are pictures without a button.
@@ -681,10 +700,10 @@ focus back to the plot). Geometry is pure and unit-tested in
   text still appears).
 - A new crop unlock or a level change shows one short banner that does not
   block input (`Celebration`).
-- Thefts: on entering My Farm the page reads the existing `/api/farm/log` and
-  puts a bubble on each plot robbed since the last visit. The watermark is
-  `localStorage['farm.stolenSeen.v1:<username>']`; a first visit anchors it
-  silently.
+- Visits: on entering My Farm, and on `farm_stolen` / `farm_helped`, the page reads
+  `/api/farm/log?since=` and says in one notice what friends took and fertilized since the
+  last look (`newsLines`). The watermark is `localStorage['farm.stolenSeen.v1:<username>']`;
+  a first visit anchors it silently.
 - Scene (2026-12-24, local / unreleased): `FarmScene.jsx` draws three SVG
   layers. `Backdrop`: sky, sun or moon, clouds, hills, trees, barn and silo,
   windmill, arch, fence. `Lawn`: patches of light, a fixed scatter of grass and
@@ -813,15 +832,15 @@ the dictionaries, not the number of dictionary keys.
 - The friend drawer lists farms with something to take first, displays only my remark or the
   display name (or translated Member), and a visit reuses the grid in visitor mode. Owner yields are never rendered,
   even if accidentally included in a payload. Steal eligibility also requires
-  the server `stealable` flag, remaining daily allowance and warehouse space.
+  the server `stealable` flag, today's remaining allowance for that friend and warehouse space.
   A failed friend read removes cached visitor data, including revoked access.
-- Log uses actor display names, localized crop names and relative timestamps;
+- Log uses one line per person, day and kind, actor display names, localized crop names and relative timestamps;
   account handles are wire identifiers only. Historical `market_click` entries
   still render with the existing localized label; new Market events cannot be recorded.
 
 The local one-second timer is cosmetic: an elapsed server-growing crop reads
 “Ripe?” and remains disabled until a server read returns `ripe`. The page
-reconciles crossed growth/wither/protection deadlines, refreshes on `farm_stolen`, and polls visible pages every 30 seconds as a fallback.
+reconciles crossed growth/wither/protection deadlines, refreshes on `farm_stolen` and `farm_helped`, and polls visible pages every 30 seconds as a fallback.
 Synchronous ref guards prevent duplicate writes; all action buttons disable
 while a write/reconciliation is in flight. Failed or ambiguous writes are
 reconciled with GETs and never automatically retried. Request generations

@@ -86,7 +86,7 @@ const Glints = () => <svg className="farm-glints" viewBox="0 0 120 120" aria-hid
 const PIT_POS = { '--f3': .1, '--f4': .9 }
 const pitClass = pit => pit == null ? null : `farm-land--pit farm-land--pit${pit}`
 
-export default function LandPlot({ plot, now, busy, visitor, peek, pending, active, highlight, effect, bubble, onOpen, pos, pit }) {
+export default function LandPlot({ plot, now, busy, visitor, peek, pending, active, highlight, effect, onOpen, pos, pit }) {
   const { t } = useI18n()
   const tipId = useId()
   const state = plotState(plot, now)
@@ -109,7 +109,7 @@ export default function LandPlot({ plot, now, busy, visitor, peek, pending, acti
     const timer = setTimeout(() => setGrew(false), 700)
     return () => clearTimeout(timer)
   }, [grew])
-  const plotEffect = effect?.slot === plot.slot ? effect : null
+  const plotEffect = effect && (effect.slot === plot.slot || effect.slots?.includes(plot.slot)) ? effect : null
   if (pit != null) pos = PIT_POS
   const classes = ['farm-plot', 'farm-land', pitClass(pit), highlight && 'farm-tutorial-target', active && 'farm-land--active', peek && 'farm-land--peek', grew && 'farm-land--grew',
     pending && 'farm-land--pending', plotEffect && `farm-land--fx-${plotEffect.action}`].filter(Boolean).join(' ')
@@ -137,7 +137,6 @@ export default function LandPlot({ plot, now, busy, visitor, peek, pending, acti
       {plotDetails(plot, now, visitor).map(line => <span key={line.key}>{detailText(line, t)}</span>)}
       {level > 0 && <span>{t(`farm.soil.${level}`)}</span>}
     </div>
-    {bubble && <div className="farm-bubble" role="status">{bubble}</div>}
     <FarmEffects effect={plotEffect} plot />
   </article>
 }

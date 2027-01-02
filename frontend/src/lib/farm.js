@@ -151,21 +151,20 @@ export function menuModel({ plot, me, crops = [], now = Date.now(), busy = false
   }
 }
 
-/** Newly reported thefts since `seenId`, one entry per plot for the bubbles. */
-export function stolenBubbles(events = [], seenId = 0, self = '') {
-  const fresh = events.filter(e => e.kind === 'steal' && e.id > seenId && e.actor !== self && Number.isInteger(e.slot))
-  const bySlot = new Map()
-  for (const event of [...fresh].sort((a, b) => a.id - b.id)) {
-    const entry = bySlot.get(event.slot) || { slot: event.slot, amount: 0, actors: new Set(), name: '' }
-    entry.amount += event.amount || 0
-    entry.actors.add(event.actor)
-    entry.name = event.actor_display?.trim() || ''
-    bySlot.set(event.slot, entry)
-  }
-  return {
-    maxId: events.reduce((max, e) => Math.max(max, e.id || 0), seenId),
-    bubbles: [...bySlot.values()].map(({ actors, ...rest }) => ({ ...rest, count: actors.size })),
-  }
+/** The crops of one or more log events, summed: [{ crop, n }]. */
+const sumCrops = events => [...events.flatMap(e => e.crops || []).reduce((map, { crop, n }) => map.set(crop, (map.get(crop) || 0) + n), new Map())].map(([crop, n]) => ({ crop, n }))
+
+/** What friends did while I was away, one sentence per kind; the log itself has a line per person and day.
+ *  `listCrops` turns [{ crop, n }] into text. */
+export function newsLines(events = [], t, listCrops) {
+  return ['steal', 'help'].flatMap(kind => {
+    const mine = events.filter(e => e.kind === kind)
+    if (!mine.length) return []
+    const people = new Set(mine.map(e => e.actor)).size
+    const name = mine[0].actor_display?.trim() || t('common.member')
+    const count = mine.reduce((sum, e) => sum + e.amount, 0)
+    return [t(`farm.news.${kind}`, { who: people > 1 ? t('farm.news.many', { name, n: people }) : name, count, crops: listCrops(sumCrops(mine)) })]
+  })
 }
 
 /** One plotDetails line as text; `t` is the i18n function. */

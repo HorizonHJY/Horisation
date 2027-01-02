@@ -9,12 +9,12 @@ from Backend.Controller import farm_config as cfg, farm_db as db
 
 
 @pytest.mark.parametrize(('day', 'hot', 'prices'), [
-    ('2026-12-18', 'grape', [1, 2, 6, 11, 18, 24, 41, 4, 9, 19, 30, 66]),
-    ('2026-12-19', 'sunflower', [1, 2, 6, 13, 19, 31, 40, 4, 10, 15, 36, 61]),
-    ('2026-12-20', 'grape', [1, 2, 6, 11, 18, 28, 42, 4, 9, 19, 36, 65]),
+    ('2026-12-18', 'grape', [2, 3, 7, 14, 20, 27, 49, 5, 11, 29, 34, 66]),
+    ('2026-12-19', 'sunflower', [2, 3, 7, 16, 22, 45, 47, 5, 12, 18, 42, 61]),
+    ('2026-12-20', 'grape', [2, 3, 7, 14, 20, 32, 49, 5, 11, 29, 41, 65]),
 ])
 def test_daily_prices_match_original_persisted_algorithm(farm, day, hot, prices):
-    # Golden values captured from the original ensure_prices algorithm.
+    # Golden values of the original algorithm on the base prices of 2027-01-02.
     expected = {slug: {'price': price, 'is_hot': slug == hot}
                 for slug, price in zip(cfg.CROPS, prices)}
     assert db.daily_prices(day) == db.daily_prices(day) == expected

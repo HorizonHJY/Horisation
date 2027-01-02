@@ -59,7 +59,7 @@ def test_plant_snapshot_sequence_cost_and_owner_isolation(client, farm):
     fund(amount=100)
     db.unlock_crop('a', 'wheat')
     result = client.post('/api/farm/plant', json={'slot': 0, 'crop': 'wheat', 'owner': 'b'}).json
-    assert result['ok'] and result['coins'] == 48
+    assert result['ok'] and result['coins'] == 49
     plot = result['planted']
     assert (plot['state'], plot['yield_left'], plot['crop_seq'], plot['seconds_to_ready']) == ('growing', 10, 1, 7200)
     assert plot['wither_at'] == '2026-12-21T20:00:00Z' and plot['protected_until'] == '2026-12-19T20:30:00Z'
@@ -150,15 +150,15 @@ def test_fertilizer_shortens_timestamps_and_protection(client, social):
     with db._write_session() as s:
         s.execute(update(db.FarmPlot).where(db.FarmPlot.owner == 'a', db.FarmPlot.slot == 0).values(crop_seq=1))
     db.plant('a', 0, 'carrot')
-    social['now'] += timedelta(minutes=15)
+    social['now'] += timedelta(minutes=30)
     result = client.post('/api/farm/use_item', json={'item_type': 'fertilizer', 'slot': 0}).json
-    assert result['items']['fertilizer'] == 2 and result['new_ready_at'] == '2026-12-19T18:00:00Z'
-    assert result['plots'][0]['state'] == 'ripe' and result['plots'][0]['wither_at'] == '2026-12-21T18:00:00Z'
+    assert result['items']['fertilizer'] == 2 and result['new_ready_at'] == '2026-12-19T18:30:00Z'
+    assert result['plots'][0]['state'] == 'ripe' and result['plots'][0]['wither_at'] == '2026-12-21T18:30:00Z'
     r = client.post('/api/farm/use_item', json={'item_type': 'fertilizer', 'slot': 0})
     assert r.json['code'] == 'ALREADY_RIPE'
     client.as_user('b')
     assert client.post('/api/farm/steal', json={'owner': 'a', 'slot': 0}).json['code'] == 'PROTECTED'
-    social['now'] += timedelta(minutes=15)
+    social['now'] += timedelta(minutes=30)
     assert client.post('/api/farm/steal', json={'owner': 'a', 'slot': 0}).status_code == 200
     assert db.get_me('a')['items']['fertilizer'] == 2
 
@@ -186,7 +186,7 @@ def test_log_identity_retention_and_limit(client, social):
         s.execute(insert(db.FarmSteal).values(thief='b', owner='a', slot=0, crop_seq=99, crop='carrot',
             day='2026-11-18', created_at=social['now'] - timedelta(days=31)))
     events = client.get('/api/farm/log').json['events']
-    assert len(events) == 2 and events[0]['actor_display'] == 'Member b'
+    assert [e['amount'] for e in events] == [1, 1] and events[0]['actor_display'] == 'Member b'
     assert len(client.get('/api/farm/log?limit=1').json['events']) == 1
     assert len(client.get('/api/farm/log?limit=bad').json['events']) == 2
     client.as_user('b')
@@ -200,6 +200,37 @@ def test_log_identity_retention_and_limit(client, social):
     with market_db.Session.begin() as s:
         s.execute(update(market_db.User).where(market_db.User.username == 'b').values(display_name=''))
     assert db.list_log('a')['events'][1]['actor_display'] == 'Member'
+
+
+def test_log_is_one_line_per_person_day_and_kind(client, social):
+    def add(actor, kind, crop, hour, amount=1):  # hours from noon, Chicago
+        with db._write_session() as s:
+            s.execute(insert(db.FarmLog).values(owner='a', actor=actor, kind=kind, slot=0, crop=crop, amount=amount,
+                                                created_at=social['now'] + timedelta(hours=hour)))
+
+    add('b', 'steal', 'wheat', -13)  # 23:00 the evening before
+    for crop in ('wheat', 'carrot', 'carrot', 'wheat', 'carrot'):
+        add('b', 'steal', crop, -11)  # 01:00, the same day as noon
+    add('c', 'steal', 'wheat', -2)
+    add('b', 'help', None, -1, amount=3)
+    add('b', 'steal', 'wheat', 0)
+    log = client.get('/api/farm/log').json
+    lines = [(e['actor'], e['day'], e['kind'], e['amount'], [(c['crop'], c['n']) for c in e['crops']]) for e in log['events']]
+    today, before = log['today'], '2026-12-18'
+    assert today == social['day'] and sorted(lines) == sorted([
+        ('b', today, 'steal', 6, [('wheat', 3), ('carrot', 3)]), ('b', today, 'help', 3, []),
+        ('c', today, 'steal', 1, [('wheat', 1)]), ('b', before, 'steal', 1, [('wheat', 1)])])
+    assert [e['created_at'] for e in log['events']] == sorted((e['created_at'] for e in log['events']), reverse=True)
+    # The limit counts lines, and a line is whole: 60 thefts do not push the evening before out.
+    for _ in range(60):
+        add('c', 'steal', 'carrot', 0)
+    limited = client.get('/api/farm/log?limit=4').json['events']
+    assert len(limited) == 4 and limited[0]['amount'] == 61
+    # What is new since the page last looked, summed the same way.
+    newest = max(e['id'] for e in limited)
+    assert client.get(f'/api/farm/log?since={newest}').json['events'] == []
+    add('b', 'steal', 'carrot', 0)
+    assert [(e['actor'], e['amount']) for e in client.get(f'/api/farm/log?since={newest}').json['events']] == [('b', 1)]
 
 
 def test_first_carrot_ready_in_sixty_seconds(farm):

@@ -33,6 +33,8 @@ def farm(tmp_path, monkeypatch):
     monkeypatch.setattr(farm_controller, 'monotonic', lambda: clock['mono'])
     monkeypatch.setattr(farm_controller, '_write_times', {})
     monkeypatch.setattr(farm_controller, '_last_prune', 0)
+    # Harvest, theft and warehouse rules are tested on ten of everything; the real table is in test_farm_config.py.
+    monkeypatch.setitem(cfg.CROPS['carrot'], 'yield', 10)
     db.init_farm_db()
     xp_db.init_xp_db()
     yield engine, clock
@@ -88,7 +90,7 @@ def test_schema_is_additive_idempotent_and_indexed(farm):
     inspector = inspect(farm[0])
     assert set(db.Base.metadata.tables) == {
         'farm_plots', 'farm_coins', 'farm_coin_ledger', 'farm_warehouse', 'farm_items',
-        'farm_crop_unlocks', 'farm_steals', 'farm_log', 'farm_daily_prices',
+        'farm_crop_unlocks', 'farm_steals', 'farm_helps', 'farm_log', 'farm_daily_prices',
         'farm_purchases',
     }
     assert 'farm_daily_xp' not in inspector.get_table_names()
@@ -114,7 +116,7 @@ def test_new_farm_snapshot_and_lazy_initialization(client):
     assert all(p['state'] == 'empty' and p['yield_left'] == 0 for p in me['plots'])
     assert all(p['ready_at'] is None and p['seconds_to_ready'] == 0 for p in me['plots'])
     assert me['unlocked'] == ['carrot'] and me['free_seeds'] == {'durian': 0}
-    assert (me['warehouse_count'], me['warehouse_cap'], me['steals_today'], me['steal_cap']) == (0, 200, 0, 10)
+    assert (me['warehouse_count'], me['warehouse_cap']) == (0, 200) and 'steals_today' not in me
     assert me['items'] == {'fertilizer': 0} and me['today'] == '2026-12-19'
     assert client.get('/api/farm/me').get_json() == me
 
@@ -258,7 +260,7 @@ def test_prices_day_bounds_hot_and_persistence(farm):
         base = cfg.crop(slug)['base_price']
         assert type(p['price']) is int and p['price'] >= 1
         if p['is_hot']:
-            assert p['price'] == cfg._rhu(base * 1.2)
+            assert p['price'] == cfg._rhu(base * 1.5)
         else:
             assert math.floor(base * 0.9) <= p['price'] <= math.ceil(base * 1.1)
     hots = {next(slug for slug, p in db.ensure_prices(f'2026-12-{day:02d}').items() if p['is_hot']) for day in range(1, 20)}
@@ -415,16 +417,6 @@ def test_concurrent_first_plot_cannot_double_spend(farm):
     assert results.count('INSUFFICIENT_COINS') == 1
     me = db.get_me('a')
     assert len(me['plots']) == 7 and me['coins'] == 0
-
-
-def test_steal_count_is_scoped_to_caller_and_business_day(client):
-    with db._write_session() as s:
-        s.execute(insert(db.FarmSteal), [
-            {'thief': 'a', 'owner': 'b', 'slot': 0, 'crop_seq': 1, 'crop': 'carrot', 'day': '2026-12-19'},
-            {'thief': 'a', 'owner': 'b', 'slot': 1, 'crop_seq': 1, 'crop': 'carrot', 'day': '2026-12-18'},
-            {'thief': 'b', 'owner': 'a', 'slot': 0, 'crop_seq': 1, 'crop': 'carrot', 'day': '2026-12-19'},
-        ])
-    assert client.get('/api/farm/me').get_json()['steals_today'] == 1
 
 
 def test_zero_debit_is_auditable_and_negative_amounts_rejected(farm):

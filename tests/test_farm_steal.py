@@ -85,7 +85,7 @@ def test_daily_limit_reset_and_full_warehouse_roll_back_unique_row(social):
         db.harvest('a', 0)
     ripe(social)
     error = failure(lambda: db.steal('b', 'a', 0), 'DAILY_LIMIT', 429)
-    assert error.params == {'cap': 10} and db.get_me('b')['steals_today'] == 10
+    assert error.params == {'cap': 10} and db.friend_farm('b', 'a')['steals_today'] == 10
     with db.Session() as s:
         assert s.get(db.FarmPlot, ('a', 0)).yield_left == 10
     social['day'] = '2026-12-20'
@@ -94,10 +94,31 @@ def test_daily_limit_reset_and_full_warehouse_roll_back_unique_row(social):
     with db._write_session() as s:
         s.execute(insert(db.FarmWarehouse).values(owner='c', crop='wheat', quantity=200))
     failure(lambda: db.steal('c', 'a', 0), 'WAREHOUSE_FULL', 409)
-    assert db.get_me('c')['steals_today'] == 0
+    assert db.friend_farm('c', 'a')['steals_today'] == 0
     with db._write_session() as s:
         s.execute(update(db.FarmWarehouse).where(db.FarmWarehouse.owner == 'c').values(quantity=199))
     assert db.steal('c', 'a', 0)['warehouse_count'] == 200
+
+
+def test_daily_cap_is_counted_for_each_friend_alone(social):
+    """Ten from `a` leave the ten from `c` untouched, and every view says so."""
+    with market_db.Session.begin() as s:
+        s.add(market_db.Friendship(user_a='b', user_b='c'))
+    ripe(social, slots=(0, 1))
+    ripe(social, owner='c')
+    with db._write_session() as s:
+        for seq in range(9):
+            s.execute(insert(db.FarmSteal).values(thief='b', owner='a', slot=5, crop_seq=100 + seq,
+                crop='carrot', day=social['day'], created_at=social['now']))
+    counts = lambda: {f['username']: f['steal_count'] for f in db.friends_overview('b')['friends']}
+    assert counts() == {'a': 1, 'c': 1}  # two plots are ripe at a, one more theft is left there
+    assert db.steal('b', 'a', 0)['steals_today'] == 10
+    failure(lambda: db.steal('b', 'a', 1), 'DAILY_LIMIT', 429)
+    assert counts() == {'a': 0, 'c': 1}
+    there = db.friend_farm('b', 'c')
+    assert there['steals_today'] == 0 and there['plots'][0]['stealable']
+    assert not any(plot['stealable'] for plot in db.friend_farm('b', 'a')['plots'])
+    assert db.steal_all('b', 'c')['steals_today'] == 1
 
 
 def test_wither_boundary_cannot_be_stolen(social):
@@ -177,7 +198,7 @@ def test_stolen_socket_push_payload_merge_window_and_per_pair(client, social, mo
     assert pushes[0][0][1] == {'title': 'Farm · Arch Bay', 'body': 'Member b took one crop from your farm.', 'url': '/farm', 'tag': 'farm-stolen-b'}
     # Another thief is its own collapse key.
     db_result = db.steal('c', 'a', 0)
-    assert db.should_notify_stolen('a', 'c', social['now'], db_result['_log_id'])
+    assert db.should_notify('a', 'c', 'steal', social['now'], db_result['_log_id'])
     social['now'] += timedelta(minutes=61)
     db.harvest('a', 0)
     ripe(social)

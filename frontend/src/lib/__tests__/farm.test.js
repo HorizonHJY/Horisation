@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { plotState, secondsLeft, fmtDuration, groupShop, sellTotal, canSteal, skyPhase, chicagoSkyPhase, tutorialStep, growthInfo, artStage, isWilting, plotDetails, menuModel, stolenBubbles, detailText, plotLabel, stagesFor, isPit, fieldPlots, pitOf } from '../farm.js'
+import { plotState, secondsLeft, fmtDuration, groupShop, sellTotal, canSteal, skyPhase, chicagoSkyPhase, tutorialStep, growthInfo, artStage, isWilting, plotDetails, menuModel, newsLines, detailText, plotLabel, stagesFor, isPit, fieldPlots, pitOf } from '../farm.js'
 import { translate } from '../../i18n/dict.js'
 
 const now = Date.UTC(2026, 11, 19, 12)
@@ -213,28 +213,23 @@ test('menu: soil goes up one level at a time, only in a field that is all owned'
   assert.deepEqual([0, 1, 2, 3].map(soil => menuModel({ plot: { ...plots[0], soil }, me, crops, now }).seeds[0].hours), [2, 2, 1.8, 1.6])
   assert.equal(plotLabel({ ...plots[0], soil: 3 }, now, key => key), 'farm.plot · farm.soil.3 · farm.state.empty')
 })
-test('stolen bubbles report only thefts newer than the watermark, one per plot', () => {
+test('news is one sentence per kind, whoever and however often', () => {
+  const list = crops => crops.map(c => `${c.crop} ${c.n}`).join('+')
   const events = [
-    { id: 9, kind: 'steal', actor: 'bo', actor_display: 'Bo', slot: 1, amount: 1 },
-    { id: 8, kind: 'steal', actor: 'cy', actor_display: ' ', slot: 1, amount: 2 },
-    { id: 7, kind: 'steal', actor: 'bo', actor_display: 'Bo', slot: 3, amount: 1 },
-    { id: 6, kind: 'harvest', actor: 'me', slot: 2, amount: 4 },
-    { id: 5, kind: 'steal', actor: 'bo', actor_display: 'Bo', slot: 0, amount: 1 },
-    { id: 10, kind: 'steal', actor: 'me', actor_display: 'Me', slot: 4, amount: 1 },
+    { id: 9, kind: 'steal', actor: 'bo', actor_display: 'Bo', amount: 3, crops: [{ crop: 'carrot', n: 2 }, { crop: 'wheat', n: 1 }] },
+    { id: 8, kind: 'help', actor: 'cy', actor_display: ' ', amount: 4, crops: [] },
+    { id: 5, kind: 'steal', actor: 'bo', actor_display: 'Bo', amount: 1, crops: [{ crop: 'wheat', n: 1 }] },
   ]
-  const { maxId, bubbles } = stolenBubbles(events, 5, 'me')
-  assert.equal(maxId, 10)
-  assert.deepEqual(bubbles, [{ slot: 3, amount: 1, name: 'Bo', count: 1 }, { slot: 1, amount: 3, name: 'Bo', count: 2 }])
-  assert.deepEqual(stolenBubbles(events, 10, 'me'), { maxId: 10, bubbles: [] })
-  assert.deepEqual(stolenBubbles([], 4, 'me'), { maxId: 4, bubbles: [] })
-})
-test('a bubble for several thieves counts everyone once in both languages', () => {
-  const params = { name: 'Bo', count: 2, n: 3 }
-  assert.equal(translate('en', 'farm.stolenBubbleMany', params), '2 people, including Bo, took 3')
-  assert.match(translate('zh', 'farm.stolenBubbleMany', params), /Bo.*2.*3/)
-  assert.equal(translate('en', 'farm.stolenBubble', { name: 'Bo', n: 1 }), 'Bo took 1')
+  const say = (lang, rows) => newsLines(rows, (key, vars) => translate(lang, key, vars), list)
+  assert.match(say('zh', events)[0], /^Bo.*4.*carrot 2\+wheat 2$/)
+  assert.deepEqual(say('en', events), ['Bo took 4: carrot 2+wheat 2', 'Member fertilized 4 plots for you'])
+  const two = [...events, { id: 4, kind: 'steal', actor: 'di', actor_display: 'Di', amount: 1, crops: [{ crop: 'corn', n: 1 }] }]
+  assert.match(say('zh', two)[0], /^Bo.*2.*5.*carrot 2\+wheat 2\+corn 1$/)
+  assert.equal(say('en', two)[0], '2 people, including Bo, took 5: carrot 2+wheat 2+corn 1')
+  assert.deepEqual(say('zh', [{ id: 1, kind: 'market_click', actor: 'me', amount: 0, crops: [] }]), [])
+  assert.deepEqual(say('zh', []), [])
 })
 test('every new farm string exists in both languages', () => {
-  const keys = 'farm.stage.sprout farm.stage.growing farm.stage.ripe farm.detail.tapEmpty farm.detail.toNext farm.detail.toRipe farm.detail.witherIn farm.detail.wilting farm.menu.checking farm.locked.label farm.stolenBubble farm.stolenBubbleMany common.soundOn common.soundOff farm.scene.dusk farm.fx.uproot farm.fx.unlock farm.soil.1 farm.soil.2 farm.soil.3 farm.upgraded farm.menu.upgrade farm.menu.upgradeShort farm.menu.upgradeYes farm.menu.upgradeConfirm farm.menu.upgradeFaster farm.menu.upgradeNext farm.menu.upgradeFinal errors.PLOT_CHANGED'.split(' ')
+  const keys = 'farm.stage.sprout farm.stage.growing farm.stage.ripe farm.detail.tapEmpty farm.detail.toNext farm.detail.toRipe farm.detail.witherIn farm.detail.wilting farm.menu.checking farm.locked.label farm.news.steal farm.news.many farm.log.steal farm.log.today farm.log.on farm.helpAll.button errors.NOTHING_TO_HELP common.soundOn common.soundOff farm.scene.dusk farm.fx.uproot farm.fx.unlock farm.soil.1 farm.soil.2 farm.soil.3 farm.upgraded farm.menu.upgrade farm.menu.upgradeShort farm.menu.upgradeYes farm.menu.upgradeConfirm farm.menu.upgradeFaster farm.menu.upgradeNext farm.menu.upgradeFinal errors.PLOT_CHANGED'.split(' ')
   for (const lang of ['en', 'zh']) for (const key of keys) assert.notEqual(translate(lang, key), key, lang + ' ' + key)
 })

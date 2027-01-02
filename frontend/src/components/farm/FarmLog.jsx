@@ -1,15 +1,22 @@
 import React from 'react'
-import { Store } from 'lucide-react'
+import { Sprout, Store } from 'lucide-react'
 import CropArt from './CropArt'
+import { cropList } from './HarvestAll'
 import { useI18n } from '../../i18n'
 import { parseTs } from '../../i18n/fmt'
-import { MAX_PLOTS } from '../../lib/farm'
-export default function FarmLog({ events, now }) {
+
+// The server sends one event per person, day and kind, with the day's totals.
+export default function FarmLog({ log, now }) {
   const { t, fmt } = useI18n()
+  const events = log.events || []
+  const text = ({ kind, day, amount, crops, actor_display }) => kind === 'market_click' ? t('farm.logMarket') : t(`farm.log.${kind}`, {
+    who: actor_display?.trim() || t('common.member'), count: amount, crops: cropList(crops, t),
+    day: day === log.today ? t('farm.log.today') : t('farm.log.on', { date: fmt.monthDay(day) }),
+  })
   return <section><h2>{t('farm.tabs.log')}</h2>{!events.length && <p className="farm-empty">{t('farm.emptyLog')}</p>}
     <ul className="farm-log" role="list">{events.map(event => <li className="farm-row farm-activity-card" key={event.id}>
-      {event.crop ? <CropArt crop={event.crop} size={84} /> : <Store size={40} aria-hidden="true" />}
-      <div className="farm-row-copy"><p>{event.kind === 'market_click' ? t('farm.logMarket') : t(event.slot >= MAX_PLOTS ? 'farm.pit.logSteal' : 'farm.logSteal', { name: event.actor_display?.trim() || t('common.member'), n: event.amount, crop: t(`farm.crop.${event.crop}`), slot: event.slot + 1 })}</p>
+      {event.crops.length ? <CropArt crop={event.crops[0].crop} size={84} /> : event.kind === 'help' ? <Sprout size={40} aria-hidden="true" /> : <Store size={40} aria-hidden="true" />}
+      <div className="farm-row-copy"><p>{text(event)}</p>
         <time dateTime={event.created_at}>{fmt.relative((parseTs(event.created_at)?.getTime() || now) - now)}</time></div>
     </li>)}</ul>
   </section>

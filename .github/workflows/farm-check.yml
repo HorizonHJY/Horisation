@@ -1,0 +1,48 @@
+name: Farm check
+on:
+  pull_request:
+    paths:
+      - frontend/src/pages/Farm.*
+      - frontend/src/components/farm/**
+      - frontend/src/components/FriendDrawer.*
+      - frontend/src/lib/farm*.js
+      - frontend/src/lib/cropField.js
+      - frontend/src/assets/farm/**
+      - frontend/tests/farm-*.mjs
+      - frontend/tests/friend-drawer-check.mjs
+      - .github/workflows/farm-check.yml
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [farm-ui-check, farm-gameplay-check, friend-drawer-check]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Prepare browser and Chinese fonts
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Play the farm in a real browser
+        run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
+          export CHROME_PATH="$(node --input-type=module -e 'console.log((await import(process.env.PLAYWRIGHT_MODULE)).chromium.executablePath())')"
+          SHOT_DIR="$RUNNER_TEMP/farm" node tests/${{ matrix.check }}.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.check }}
+          path: ${{ runner.temp }}/farm
+          retention-days: 14
