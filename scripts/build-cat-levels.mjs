@@ -1,36 +1,37 @@
 #!/usr/bin/env node
-/** Writes Backend/data/cat_levels.json, the puzzles of 猫猫归位. Run it again only
- *  to replace every level: people's progress is kept by level number.
+/** Writes `levels` in Backend/data/cat_levels.json, the puzzles of 猫猫归位 after the
+ *  five of `start`, in the order they are played. Run it again only to replace them
+ *  all: progress is kept by number, so new puzzles also need new numbers
+ *  (cat_puzzle_db.FIRST). `start` and `daily` (one 7×7 a day, in turn) stay.
  *
- *    node scripts/build-cat-levels.mjs
+ *    node scripts/build-cat-levels.mjs        (about five minutes, always the same result)
  *
- *  `levels`: PER_SIZE of each size, 5×5 to 9×9, each level at least as hard as
- *  the one before. `daily`: one 7×7 a day, in turn. A puzzle is only its region
- *  letters, row by row. Every one has exactly one solution and `effort` gets
- *  there by reasoning alone. */
-import { writeFileSync } from 'node:fs'
+ *  A puzzle is only its region letters, row by row. Every one has exactly one
+ *  solution and `reason` gets there by reasoning alone. */
+import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { clash, solutions, xy } from '../frontend/src/lib/catPuzzle.js'
 import { randomFrom } from '../frontend/src/lib/gomokuArt.js'
 
-export const SIZES = [5, 6, 7, 8, 9], PER_SIZE = 20, DAILY = 366
-const EFFORT = { 5: [5, 11], 6: [12, 18], 7: [19, 26], 8: [27, 34], 9: [35, 42] }, DAILY_EFFORT = [15, 22]
-const WORK = { single: 1, blocked: 2, pair: 4, group: 7 }
-
-/** All ways to take `k` of `list`. */
-function choose(list, k) {
-  if (!k) return [[]]
-  return list.flatMap((x, i) => choose(list.slice(i + 1), k - 1).map(rest => [x, ...rest]))
+const FILE = new URL('../Backend/data/cat_levels.json', import.meta.url)
+/** Per size: how many, the least a puzzle needs (see `reason` and `wrap`), and the
+ *  stretch of the 100 that they are spread over. */
+export const SIZES = {
+  6: { count: 10, work: 45, wrap: 1.6, over: [0, 45] },
+  7: { count: 25, work: 60, wrap: 1.7, over: [0, 85] },
+  8: { count: 35, work: 72, wrap: 1.8, over: [10, 100] },
+  9: { count: 30, work: 90, wrap: 1.8, over: [30, 100] },
 }
+export const SMALLEST = 3                // cells of a colour: fewer give its cat away
 
-/** How much reasoning a puzzle takes, or null when logic alone does not finish it.
- *  Each round makes the easiest deduction there is: the only cell left for a row,
- *  column or colour; a cell that would leave one of them without a cell; k colours
- *  that fill k lines between them. */
-export function effort(puzzle) {
+/** How a person gets to the solution: for each deduction how many cells they have to
+ *  look at, or null when reasoning alone does not finish it. Each round makes the
+ *  easiest one there is: the only cell left for a row, column or colour; a cell that
+ *  would leave one of them without a cell; two of them that share two lines. */
+export function reason(puzzle) {
   const { n, regions } = puzzle
   let open = new Set(Array.from({ length: n * n }, (_, i) => i))
-  const cats = new Set()
+  const cats = new Set(), steps = []
   const key = { row: i => xy(n, i)[0], col: i => xy(n, i)[1], colour: i => regions[i] }
   const names = { row: [...Array(n).keys()], col: [...Array(n).keys()], colour: [...new Set(regions)] }
   const units = Object.keys(key).flatMap(kind => names[kind].map(name => ({ kind, name })))
@@ -42,34 +43,38 @@ export function effort(puzzle) {
     return changed
   }
   const deduce = () => {
-    const todo = units.filter(u => !cells(u).some(i => cats.has(i)))
-    for (const u of todo) {
-      const only = cells(u)
-      if (only.length === 1) { cats.add(only[0]); drop(i => clash(puzzle, i, only[0])); return WORK.single }
-    }
-    for (const u of todo) {
-      const all = cells(u)
-      if (drop(i => all.every(j => clash(puzzle, i, j)))) return WORK.blocked
-    }
-    const kinds = [['colour', 'row'], ['colour', 'col'], ['row', 'colour'], ['col', 'colour']]
-    for (let k = 2; k < todo.length / 3; k++) {
-      for (const [from, to] of kinds) {
-        for (const group of choose(todo.filter(u => u.kind === from), k)) {
-          const inside = new Set(group.flatMap(cells)), taken = new Set([...inside].map(key[to]))
-          if (taken.size === k && drop(i => taken.has(key[to](i)) && !inside.has(i))) return k === 2 ? WORK.pair : WORK.group
-        }
+    const todo = units.map(u => ({ kind: u.kind, all: cells(u) })).filter(u => !u.all.some(i => cats.has(i)))
+    const only = todo.find(u => u.all.length === 1)
+    if (only) { const [cat] = only.all; cats.add(cat); drop(i => clash(puzzle, i, cat)); return 1 }
+    for (const { all } of todo) if (drop(i => all.every(j => clash(puzzle, i, j)))) return all.length
+    for (const [from, to] of [['colour', 'row'], ['colour', 'col'], ['row', 'colour'], ['col', 'colour']]) {
+      const mine = todo.filter(u => u.kind === from)
+      for (const [k, a] of mine.entries()) for (const b of mine.slice(k + 1)) {
+        const inside = new Set([...a.all, ...b.all]), taken = new Set([...inside].map(key[to]))
+        if (taken.size === 2 && drop(i => taken.has(key[to](i)) && !inside.has(i))) return inside.size
       }
     }
     return 0
   }
-  let total = 0
   while (cats.size < n) {
-    const work = deduce()
-    if (!work) return null
-    total += work
+    const seen = deduce()
+    if (!seen) return null
+    steps.push(seen)
   }
-  return total
+  return steps
 }
+
+/** How far the colours reach around each other: the box around a colour over its cells, on average. */
+export function wrap(n, regions) {
+  const span = list => Math.max(...list) - Math.min(...list) + 1
+  const colours = [...new Set(regions)].map(x => [...regions].flatMap((y, i) => y === x ? [xy(n, i)] : []))
+  return colours.reduce((sum, at) => sum + span(at.map(p => p[0])) * span(at.map(p => p[1])) / at.length, 0) / n
+}
+
+export const smallest = regions => Math.min(...[...new Set(regions)].map(x => regions.split(x).length - 1))
+
+/** The steps before the first cat is certain. */
+export const before = steps => steps.indexOf(1)
 
 const around = (n, i) => {
   const [r, c] = xy(n, i)
@@ -102,12 +107,12 @@ function make(n, random) {
     const i = pick(grid.flatMap((x, j) => x && around(n, j).some(k => !grid[k]) ? [j] : []))
     if (random() < appetite[grid[i]]) grid[pick(around(n, i).filter(k => !grid[k]))] = grid[i]
   }
+  if (smallest(grid.join('')) < SMALLEST) return null
   for (let tries = 0; tries < 60; tries++) {
     const other = solutions({ n, regions: grid }, 2).find(s => s.some((c, r) => c !== cats[r]))
     if (!other) return grid.join('')
     const moves = other.flatMap((c, r) => c === cats[r] ? [] : around(n, r * n + c).map(k => [r * n + c, grid[k]]))
-      // A colour of one cell gives its cat away: only the small boards have any.
-      .filter(([i, colour]) => colour !== grid[i] && (n < 7 || grid.filter(x => x === grid[i]).length > 2))
+      .filter(([i, colour]) => colour !== grid[i] && grid.filter(x => x === grid[i]).length > SMALLEST)
     let next = null
     while (moves.length && !next) {
       const [i, colour] = moves.splice(Math.floor(random() * moves.length), 1)[0]
@@ -119,21 +124,51 @@ function make(n, random) {
   return null
 }
 
-/** `count` different puzzles of one size with an effort between `min` and `max`, easiest
- *  first: every third of a larger find, so that they spread over the range. */
-function collect(n, count, [min, max], random) {
-  const found = new Map()
-  while (found.size < count * 3) {
-    const regions = make(n, random)
-    const work = regions && effort({ n, regions })
-    if (work >= min && work <= max) found.set(regions, work)
+/** Recolours one cell after another as long as the puzzle gets no easier and no
+ *  less wound up, until 250 tries in a row bring nothing. */
+function harden(n, regions, random) {
+  const pick = list => list[Math.floor(random() * list.length)]
+  const rate = (r) => { const steps = reason({ n, regions: r }); return steps && steps.reduce((a, b) => a + b) + 30 * wrap(n, r) }
+  let best = rate(regions)
+  for (let idle = 0; best && idle < 250; idle++) {
+    const i = Math.floor(random() * n * n), next = [...regions].with(i, regions[pick(around(n, i))]).join('')
+    if (next === regions || smallest(next) < SMALLEST || !connected(n, next) || solutions({ n, regions: next }).length > 1) continue
+    const now = rate(next)
+    if (!now || now < best) continue
+    if (now > best) idle = 0
+    regions = next; best = now
   }
-  return [...found].sort((a, b) => a[1] - b[1]).filter((_, i) => i % 3 === 1).map(([regions]) => regions)
+  return regions
+}
+
+export const fits = (n, regions) => {
+  const steps = reason({ n, regions })
+  return !!steps && smallest(regions) >= SMALLEST && before(steps) >= n
+    && steps.reduce((a, b) => a + b) >= SIZES[n].work && wrap(n, regions) >= SIZES[n].wrap
+}
+
+export function collect(n) {
+  const random = randomFrom(20270100 + n), found = new Set()
+  while (found.size < SIZES[n].count) {
+    const regions = make(n, random), hard = regions && harden(n, regions, random)
+    if (hard && fits(n, hard)) found.add(hard)
+  }
+  return [...found]
+}
+
+/** Small boards mostly early and big ones mostly late, never four of a size in a row. */
+export function mix(levels) {
+  const random = randomFrom(20270101), order = []
+  const place = regions => { const [from, to] = SIZES[Math.sqrt(regions.length)].over; return from + (to - from) * random() }
+  const queue = levels.map(regions => [place(regions), regions]).sort((a, b) => a[0] - b[0]).map(([, regions]) => regions)
+  while (queue.length) {
+    const other = queue.findIndex(r => order.length < 3 || order.slice(-3).some(o => o.length !== r.length))
+    order.push(...queue.splice(other, 1))
+  }
+  return order
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const random = randomFrom(20270101)
-  const levels = SIZES.flatMap(n => collect(n, PER_SIZE, EFFORT[n], random))
-  const daily = collect(7, DAILY, DAILY_EFFORT, random).map(p => [random(), p]).sort((a, b) => a[0] - b[0]).map(([, p]) => p)
-  writeFileSync(new URL('../Backend/data/cat_levels.json', import.meta.url), JSON.stringify({ levels, daily }, null, 1) + '\n')
+  const levels = mix(Object.keys(SIZES).flatMap(n => collect(Number(n))))
+  writeFileSync(FILE, JSON.stringify({ ...JSON.parse(readFileSync(FILE)), levels }, null, 1) + '\n')
 }

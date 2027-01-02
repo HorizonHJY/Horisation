@@ -13,8 +13,9 @@ const SLIDE = 220   // ms, the closing animation in FriendDrawer.css
  * in (any positioned box) and the drawer it opens. The page gives the friends it
  * may visit, in order, and one `status` per friend; the rest is in here.
  * `friends` is null while they load; `error` replaces them, with a retry.
+ * `empty` says what an empty list means here, when it is not "no friends yet".
  */
-export default function FriendDrawer({ friends, status, error, current, disabled, onOpen, onVisit, onHome }) {
+export default function FriendDrawer({ friends, status, error, current, disabled, empty, onOpen, onVisit, onHome }) {
   const { t } = useI18n()
   const [phase, setPhase] = useState(null)   // null | 'open' | 'closing'
   const panel = useRef(null), drag = useRef(null)
@@ -48,7 +49,7 @@ export default function FriendDrawer({ friends, status, error, current, disabled
   const list = () => {
     if (error) return <div className="friend-drawer__note"><p role="alert">{error}</p><button type="button" className="btn btn-outline-secondary" onClick={onOpen}>{t('common.retry')}</button></div>
     if (!friends) return <div className="friend-drawer__note"><HandLoader /></div>
-    if (!friends.length) return <p className="friend-drawer__note">{t('friendDrawer.empty')}</p>
+    if (!friends.length) return <p className="friend-drawer__note">{empty || t('friendDrawer.empty')}</p>
     return <ul>{friends.map(friend => {
       const note = status(friend)
       return <li key={friend.username}><button type="button" className="friend-drawer__row" aria-current={friend.username === at.current || undefined}

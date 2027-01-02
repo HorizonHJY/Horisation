@@ -1,6 +1,6 @@
-// Truth or Dare in the browser: the page keeps one record of used prompts
-// through "deal again", swaps and level changes, and says so when a pile is
-// shuffled again. Mocked API, the real question bank, 390 and 1440, zh and en.
+// Truth or Dare in the browser: the 18+ question, one record of used prompts
+// through every card and level, the left swipe and its three cards at 18+, the
+// fuse, the stars. Mocked API, the real question bank, 390 and 1440, zh and en.
 //
 //   PLAYWRIGHT_MODULE=/abs/playwright-core/index.mjs CHROME_PATH=/abs/chrome \
 //     [SHOT_DIR=/abs/outside/the/repo] node tests/tod-deal-check.mjs
@@ -13,11 +13,7 @@ import {
 } from './smoke-lib.mjs'
 import { translate } from '../src/i18n/dict.js'
 
-// Without the normal prompts that stand for an ice one: drawing such a card
-// rightly uses up an ice prompt too, and the ice level would end a round early.
 const BANK = JSON.parse(readFileSync(path.join(REPO, 'Backend/data/tod_prompts.json'), 'utf8')).prompts
-  .filter(p => !(p.level === 'normal' && p.same_as))
-const LEVELS = ['ice', 'normal', 'adult', 'random']
 const SHOTS = process.env.SHOT_DIR
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 
@@ -29,45 +25,50 @@ const check = (name, ok, detail = '') => {
 
 async function run(browser, base, { width, height, lang, theme }) {
   const tag = `${width}-${lang}-${theme}`
+  const t = (key, vars) => translate(lang, 'games.truthOrDare.' + key, vars)
   // Keep the PWA worker from intercepting requests before the API mocks.
   const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width, height }, deviceScaleFactor: width < 500 ? 2 : 1 })
   await mockApi(context)
-  await context.route('**/api/tod/prompts*', json((route) => {
+  const serve = (prompts) => context.route('**/api/tod/prompts*', json((route) => {
     const level = new URL(route.request().url()).searchParams.get('level')
-    return { ok: true, prompts: BANK.filter(p => level === 'random' || p.level === level), my_ratings: {} }
+    return { ok: true, prompts: prompts.filter(p => level === 'random' || p.level === level), my_ratings: {} }
   }))
+  await serve(BANK)
   const page = await context.newPage()
   const errors = collectErrors(page)
   await quietInit(page, lang, theme)
+  // Stars come at random; the check says when.
+  await page.addInitScript(() => { const real = Math.random; window.luck = null; Math.random = () => window.luck ?? real() })
   await page.goto(`${base}/fun/truth-or-dare`)
-  await page.waitForSelector('.tod-level').catch(async error => {
-    console.error(tag, page.url(), await page.locator('body').innerText(), errors)
-    throw error
-  })
+  await page.waitForSelector('.tod-level')
 
+  const TRUTH = '.tod-land--truth', DARE = '.tod-land--dare', OPEN = '.tod-hand.is-open'
   const click = (sel) => page.evaluate(s => document.querySelector(s).click(), sel)
-  const TRUTH = '.tod-card:not(.tod-card--dare)'
-  const chooseLevel = async (level) => {
-    if (await page.$('.tod-back')) await click('.tod-back')
+  const back = async () => {
+    await page.getByRole('button', { name: translate(lang, 'shell.backTo', { page: t('title') }) }).click()
     await page.waitForSelector('.tod-level')
-    await page.locator('.tod-level').nth(LEVELS.indexOf(level)).click()
-    await page.waitForSelector('.tod-table')
   }
-  const flipBoth = async () => {
-    await click(`${TRUTH} .tod-card__inner`)
-    await click('.tod-card--dare .tod-card__inner')
-    await page.waitForFunction(() => document.querySelectorAll('.tod-card.is-flipped').length === 2)
-    return page.$$eval('.tod-card__text', els => els.map(e => e.textContent))
+  const enter = async (level) => {
+    await page.locator('.tod-level.tod-' + level).click()
+    await page.waitForSelector('.tod-stack')
   }
-  const dealAgain = async () => {
-    await click('.tod-reset')
-    await page.waitForFunction(() => !document.querySelector('.tod-card.is-flipped'))
-  }
+  const text = () => page.$eval(`${OPEN} .tod-q`, e => e.textContent)
+  const pick = async (land) => { await click(land); await page.waitForSelector(OPEN); return text() }
+  const done = async () => { await click(`${OPEN} .tod-done`); await page.waitForSelector(OPEN, { state: 'detached' }) }
+  const spent = () => page.locator('.tod-spares .is-spent').count()
   const toast = () => page.evaluate(() => document.querySelector('.tod-toast')?.textContent || null)
+  const settle = () => page.waitForTimeout(1000)   // the card is down and the piles are out
+  const swipe = async (by) => {
+    const box = await page.locator('.tod-stack').boundingBox()
+    const x = box.x + box.width * .6, y = box.y + box.height * .5
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + by, y, { steps: 8 })
+    await page.waitForTimeout(100)   // held still, so only the distance counts
+    await page.mouse.up()
+  }
   const shot = async (name) => {
-    if (!SHOTS) return
-    await page.waitForTimeout(700)   // let the card finish turning
-    await page.screenshot({ path: path.join(SHOTS, `${tag}-${name}.png`) })
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${tag}-${name}.png`) })
   }
 
   // 18+ and Random share one question: nothing is fetched before a yes, and
@@ -75,98 +76,120 @@ async function run(browser, base, { width, height, lang, theme }) {
   const adult = page.locator('.tod-level.tod-adult')
   const mixed = page.locator('.tod-level.tod-random')
   let fetched = 0
-  const count = r => { if (r.url().includes('/api/tod/prompts')) fetched += 1 }
-  page.on('request', count)
+  page.on('request', r => { if (r.url().includes('/api/tod/prompts')) fetched += 1 })
   check(`${tag} the adult level says 18+`, (await adult.innerText()).trim() === '18+')
   for (const tile of [adult, mixed]) {
     await tile.click()
     await page.waitForSelector('[role="dialog"]')
-    if (tile === adult) await shot('0-adult-confirm')
     await page.locator('[role="dialog"] .btn-secondary').click()
     await page.waitForSelector('[role="dialog"]', { state: 'detached' })
   }
   check(`${tag} cancel stays on the levels, nothing fetched`, fetched === 0 && await adult.isVisible())
   await mixed.click()
   await page.locator('[role="dialog"] .btn-primary').click()
-  await page.waitForSelector('.tod-table')
-  for (const tile of [adult, mixed]) {
-    await click('.tod-back')
-    await tile.click()
-    await page.waitForSelector('.tod-table, [role="dialog"]')
-  }
-  check(`${tag} one yes covers both`, fetched === 3 && await page.locator('[role="dialog"]').count() === 0, `${fetched} fetches`)
-  page.off('request', count)
+  await page.waitForSelector('.tod-stack')
+  check(`${tag} no spare cards outside 18+`, await page.locator('.tod-spares').count() === 0)
+  await back()
+  await enter('adult')
+  check(`${tag} one yes covers both`, fetched === 2, `${fetched} fetches`)
 
-  // A few rounds elsewhere first: leaving a level and coming back keeps the record.
-  await chooseLevel('ice')
-  await shot('1-face-down')
-  check(`${tag} face-down prompts stay out of the DOM`, await page.locator('.tod-card__text').count() === 0)
-  const ice = await flipBoth()
-  await shot('2-turned-over')
+  // 18+: three cards may be thrown away, then the card springs back.
+  check(`${tag} face-down prompts stay out of the DOM`, await page.locator('.tod-q').count() === 0)
+  const hand = [await pick(TRUTH)]
+  await settle()
+  await shot('1-open')
+  check(`${tag} the other card is gone while one is open`, await page.locator(DARE).evaluate(e => getComputedStyle(e).opacity === '0'))
+  await swipe(-40)
+  check(`${tag} a short drag keeps the card`, await text() === hand[0] && await spent() === 0)
+  // A second finger on the card neither throws it nor leaves it hanging.
+  await page.$eval(OPEN, async e => {
+    e.setPointerCapture = () => {}
+    const fire = (type, pointerId, clientX) => e.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, clientX, buttons: type === 'pointerup' ? 0 : 1 }))
+    for (const step of [['pointerdown', 1, 200], ['pointermove', 1, 160], ['pointerdown', 2, 340], ['pointermove', 1, 158]]) fire(...step)
+    await new Promise(r => setTimeout(r, 100))   // held still, as in swipe()
+    fire('pointerup', 2, 340)
+    fire('pointerup', 1, 158)
+    delete e.setPointerCapture
+  })
+  check(`${tag} a second finger changes nothing`, await text() === hand[0] && await spent() === 0 && await page.locator(`${OPEN}.is-held`).count() === 0)
+  for (let i = 1; i <= 3; i++) {
+    await swipe(-150)
+    await page.waitForFunction(n => document.querySelectorAll('.tod-spares .is-spent').length === n, i)
+    await settle()
+    hand.push(await text())
+  }
+  check(`${tag} three swipes, three new cards`, new Set(hand).size === 4)
+  await swipe(-150)
+  await page.waitForTimeout(600)
+  const rest = await page.$eval(OPEN, e => e.getBoundingClientRect().left - e.parentElement.getBoundingClientRect().left)
+  check(`${tag} with none left the card springs back`, await text() === hand[3] && Math.abs(rest) < 1, `${rest}px`)
+  await shot('2-none-left')
+
+  // The stars: not every card, one tap, and never in the way of the next card.
+  await page.evaluate(() => { window.luck = .9 })
+  await done()
+  check(`${tag} most cards end without stars`, await page.locator('.tod-stars').count() === 0)
+  await page.evaluate(() => { window.luck = .1 })
+  const asked = await pick(DARE)
+  await done()
+  await page.waitForTimeout(1700)
+  const saved = page.waitForRequest('**/api/tod/rate')
+  await page.locator('.tod-star').nth(3).click()
+  const rating = (await saved).postDataJSON()
+  check(`${tag} one tap saves the stars`, rating.rating === 4 && BANK.find(p => p.id === rating.prompt_id).text.replace(/\s/g, '') === asked.replace(/\s/g, ''))
+  await shot('3-stars')
+  await pick(TRUTH)
+  await done()
+  await pick(DARE)
+  check(`${tag} the next card goes on without them`, await page.locator('.tod-stars').count() === 0)
+  await done()
+  await page.evaluate(() => { window.luck = null })
+
+  // The whole ice pile of truths, a visit to another level in the middle. A
+  // new game: an 18+ card above may ask the same as an ice one (`same_as`).
+  await page.reload()
+  await page.waitForSelector('.tod-level')
+  await enter('ice')
+  const pile = new Set(BANK.filter(p => p.level === 'ice' && p.kind === 'truth').map(p => p.same_as || p.id)).size
+  const seen = []
   let clipped = 0
-  const seen = [...ice]
-  await chooseLevel('normal')
-  seen.push(...await flipBoth())
-  await chooseLevel('ice')
-  const size = BANK.filter(p => p.level === 'ice' && p.kind === 'truth').length
-  for (let i = 1; i < size; i++) {
-    if (i > 1) await dealAgain()
-    if (await toast()) check(`${tag} no early shuffle`, false, `round ${i}`)
-    const cards = await flipBoth()
-    ice.push(...cards)
-    seen.push(...cards)
-    if (await page.$$eval('.tod-card__front, .tod-card__inner', els => els.some(e =>
-      e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1))) clipped += 1
+  for (let i = 0; i < pile; i++) {
+    if (i === 10) { await back(); await enter('normal'); await pick(DARE); await back(); await enter('ice') }
+    seen.push(await pick(TRUTH))
+    if (await toast()) { check(`${tag} no early shuffle`, false, `card ${i}`); break }
+    if (await page.$eval(`${OPEN} .tod-q`, q => q.scrollHeight > q.clientHeight + 1 || [...q.children].some(l => l.offsetWidth > q.clientWidth))) clipped += 1
+    await done()
   }
-  check(`${tag} the whole level, none twice`, new Set(seen).size === seen.length && ice.length === size * 2, `${new Set(seen).size}/${seen.length}`)
+  check(`${tag} the whole pile, none twice`, new Set(seen).size === pile, `${new Set(seen).size}/${pile}`)
   check(`${tag} text fits the card`, clipped === 0, `${clipped} clipped`)
-
-  await dealAgain()
+  const again = await pick(TRUTH)
   await page.waitForSelector('.tod-toast')
-  check(`${tag} says the level was shuffled again`, await toast() === translate(lang, 'games.truthOrDare.reshuffledBoth'), await toast())
-  await shot('3-shuffled-again')
+  check(`${tag} says the pile was shuffled again`, await toast() === t('reshuffled', { kind: t('truth') }), await toast())
+  check(`${tag} the latest half does not come straight back`, !seen.slice(-Math.floor(pile / 2)).includes(again))
+  await back()
 
-  const round = await flipBoth()
-  check(`${tag} the last two cards do not come straight back`, !round.some(x => ice.slice(-2).includes(x)))
-  for (let i = 0; i < 8; i++) {
-    await click(`${TRUTH} .tod-mini`)
-    await page.waitForFunction(s => !document.querySelector(`${s}.is-flipped`), TRUTH)
-    await click(`${TRUTH} .tod-card__inner`)
-    await page.waitForSelector(`${TRUTH}.is-flipped`)
-    round.push(await page.$eval(`${TRUTH} .tod-card__text`, e => e.textContent))
-  }
-  check(`${tag} eight swaps in one round, none twice`, new Set(round).size === round.length)
-
-  // A fixed pair makes timer, rating and worst-case wrapping deterministic.
-  const longest = BANK.reduce((a, b) => a.text.length >= b.text.length ? a : b)
-  const prompts = ['truth', 'dare'].map(kind => ({
-    id: 'fixture-' + kind, kind, level: 'ice', text: longest.text, timer: kind === 'dare' ? 2 : null,
-  }))
-  await context.route('**/api/tod/prompts*', json({ ok: true, prompts, my_ratings: {} }))
+  // A fixed card, the longest text on it: keyboard, fuse, reduced motion.
+  const longest = BANK.reduce((a, b) => a.text.length >= b.text.length ? a : b).text
+  await serve(['one', 'two'].map(id => ({ id, kind: 'dare', level: 'ice', text: longest, timer: 2 })))
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await chooseLevel('ice')
-  const bottom = () => page.locator('.tod-foot').evaluate(e => e.getBoundingClientRect().top + scrollY)
-  const before = await bottom()
-  await page.locator('.tod-card__inner').first().press('Enter')
-  await page.locator('.tod-card__inner').last().press('Space')
-  await page.waitForSelector('.tod-timer')
-  check(`${tag} longest prompts fit`, await page.$$eval('.tod-card__inner, .tod-card__front', els =>
-    els.every(e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1)))
-  check(`${tag} controls stay put`, Math.abs(await bottom() - before) <= 1)
-  // Let the media-query event and React's cleanup commit before reading animations.
-  await page.waitForSelector('.tod-page[data-paused="true"]')
+  await enter('ice')
+  await page.locator(DARE).press('Enter')
+  await page.waitForSelector(OPEN)
+  check(`${tag} the open card has the focus`, await page.evaluate(() => document.activeElement.matches('.tod-hand.is-open')))
+  check(`${tag} the longest prompt fits`, await page.$eval(`${OPEN} .tod-q`, q => q.scrollHeight <= q.clientHeight + 1))
   const animations = await page.locator('.tod-page').evaluate(e =>
     e.getAnimations({ subtree: true }).map(a => a.animationName || a.transitionProperty || a.playState))
   check(`${tag} reduced motion`, !animations.length, animations.join(', '))
-  await page.waitForSelector('.tod-timer.is-done')
-  await page.locator('.tod-mini--done').first().click()
-  await page.locator('.tod-star').last().click()
-  await page.locator('.tod-tag').last().click()
-  const saved = page.waitForRequest('**/api/tod/rate')
-  await page.locator('.tod-submit').click()
-  const rating = (await saved).postDataJSON()
-  check(`${tag} translated rating preserves wire value`, rating.rating === 5 &&
-    rating.prompt_id === prompts[0].id && rating.tags[0] === translate('zh', 'games.truthOrDare.tag.fun'))
+  const first = await page.$eval(OPEN, e => { e.id = 'first'; return true })
+  await page.keyboard.press('ArrowLeft')
+  await page.waitForSelector(`${OPEN}:not(#first)`)
+  check(`${tag} the arrow key swaps too`, first && await page.locator('#first').isHidden())
+  await page.waitForSelector(`${OPEN} .tod-tag.is-out`)
+  check(`${tag} the fuse burns down to zero`, await page.locator(`${OPEN} .tod-tag`).innerText() === '0'
+    && await page.locator(`${OPEN} .tod-tag`).getAttribute('aria-label') === t('timeUp'))
+  await done()
+  await page.waitForTimeout(50)
+  check(`${tag} then the focus is back on its card`, await page.evaluate(s => document.activeElement.matches(s), DARE))
 
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   check(`${tag} no horizontal overflow`, wide <= 0, `${wide}px`)
@@ -182,8 +205,8 @@ try {
   for (const c of [
     { width: 390, height: 844, lang: 'zh', theme: 'light' },
     { width: 1440, height: 900, lang: 'zh', theme: 'light' },
-    { width: 390, height: 844, lang: 'en', theme: 'dark' },
-    { width: 1440, height: 900, lang: 'en', theme: 'light' },
+    { width: 375, height: 667, lang: 'en', theme: 'dark' },
+    { width: 1440, height: 900, lang: 'en', theme: 'dark' },
   ]) await run(browser, server.base, c)
 } finally {
   await browser.close()

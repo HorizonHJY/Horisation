@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { TabBar } from '../components/ModuleShell'
-import { Volume2, VolumeX } from 'lucide-react'
 import { api } from '../api'
 import { errText, useI18n, usePageTitle } from '../i18n'
 import { useAuth } from '../App'
@@ -22,6 +21,7 @@ import { fieldPlots, fmtDuration, MAX_PLOTS, secondsLeft, stolenBubbles, tutoria
 import { ripePlots } from '../lib/farmHarvest'
 import { purchaseDone, purchaseToken } from '../lib/farmPurchase'
 import { createFarmSound } from '../lib/farmSound'
+import SoundButton from '../components/SoundButton'
 import { useFriendRemarks, useVisit } from '../lib/useVisit'
 import './Farm.css'
 
@@ -49,7 +49,6 @@ export default function Farm() {
   const [paused, setPaused] = useState(false)
   const sound = useRef(null)
   if (!sound.current) sound.current = createFarmSound()
-  const [soundOn, setSoundOn] = useState(() => sound.current.on)
   const menuRef = useRef(null)
   menuRef.current = menuSlot
   const known = useRef(null)
@@ -275,7 +274,6 @@ export default function Farm() {
   const batchOf = action => batch?.action === action ? batch : null
   const goWarehouse = () => { setMenuSlot(null); setMenuError(null); setNotice(''); setBatch(null); goTab('warehouse') }
   const goShop = item => { setNotice(''); setShopFocus(item); setTab('shop') }
-  const toggleSound = () => { const on = !soundOn; sound.current.setOn(on); setSoundOn(on); if (on) { sound.current.unlock(); sound.current.play('plant') } }
   const openMenu = slot => { setNotice(''); setBatch(null); setMenuError(null); setMenuSlot(slot) }
   const menuPlot = view === 'my' && menuSlot != null ? me?.plots?.find(plot => plot.slot === menuSlot) : null
   // My farm and a friend's farm are laid out alike.
@@ -287,7 +285,7 @@ export default function Farm() {
   return <div className={`farm-page farm-ui${onField ? ' farm-page--field' : ''}`} data-paused={paused || undefined}>
     <header className="farm-header"><h1>{t('nav.farm')}</h1>
       {me && <div className="farm-wallet"><WalletCoins coins={me.coins} effect={effect} label={n => t('farm.coins', { n })} /><span>{t('farm.level', { n: me.level })}</span><span key={me.warehouse_count} className={effect?.action === 'harvest' ? 'farm-bump' : undefined}>{t('farm.capacity', { n: me.warehouse_count, cap: me.warehouse_cap })}</span>
-        <button type="button" className="farm-sound" aria-pressed={soundOn} aria-label={t(soundOn ? 'farm.sound.on' : 'farm.sound.off')} title={t(soundOn ? 'farm.sound.on' : 'farm.sound.off')} onClick={toggleSound}>{soundOn ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}</button></div>}
+        <SoundButton sound={sound.current} cue="plant" className="farm-sound" /></div>}
     </header>
     <TabBar name="farm-tab" label={t('nav.farm')} disabled={busy} className={effect?.action === 'harvest' ? 'farm-tabs--catch' : ''}
       tabs={TABS.map(key => ({ key, label: t(`farm.tabs.${key}`) }))} value={view}
