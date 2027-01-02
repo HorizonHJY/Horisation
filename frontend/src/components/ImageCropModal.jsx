@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import Modal from './Modal'
 import { useI18n } from '../i18n'
 import {
-  MAX_ZOOM, minZoom, clampZoom, cropRect, clampCenter, panBy, outputSize, croppedName,
+  MAX_ZOOM, minZoom, clampZoom, cropRect, clampCenter, panBy, outputSize, drawBox, croppedName,
 } from '../lib/cropMath'
 import './ImageCropModal.css'
 
@@ -147,8 +147,8 @@ export default function ImageCropModal({
     const keys = {
       ArrowLeft: () => move(step, 0), ArrowRight: () => move(-step, 0),
       ArrowUp: () => move(0, step), ArrowDown: () => move(0, -step),
-      '+': () => zoomTo(z => z + 0.1), '=': () => zoomTo(z => z + 0.1),
-      '-': () => zoomTo(z => z - 0.1),
+      '+': () => zoomTo(z => z * 1.1), '=': () => zoomTo(z => z * 1.1),
+      '-': () => zoomTo(z => z / 1.1),
     }
     const run = keys[e.key]
     if (!run) return
@@ -164,9 +164,7 @@ export default function ImageCropModal({
     const ctx = canvas.getContext('2d')
     if (!ctx) { setFailed(true); return }
     setBusy(true)
-    const k = w / rect.sw
-    // Whole pixels, so the picture has no soft edge against the blurred copy.
-    const box = [-rect.sx, -rect.sy, nat.nw, nat.nh].map(v => Math.round(v * k))
+    const box = drawBox(nat, rect, { w, h })
     ctx.imageSmoothingQuality = 'high'
     try {
       ctx.drawImage(backdrop.canvas, 0, 0, w, h)
@@ -235,7 +233,7 @@ export default function ImageCropModal({
                   <label className="crop-zoom">
                     <span>{t('crop.zoom')}</span>
                     <input
-                      type="range" min={Math.log(min)} max={Math.log(MAX_ZOOM)} step="any"
+                      type="range" min={Math.log(min)} max={Math.log(MAX_ZOOM)} step="0.01"
                       value={Math.log(view.zoom)} aria-valuetext={`${Math.round(view.zoom * 100)}%`}
                       disabled={!ready || busy}
                       onChange={(e) => zoomTo(() => Math.exp(Number(e.target.value)))}

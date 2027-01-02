@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cropRect, clampCenter, panBy, outputSize, croppedName, clampZoom, minZoom, MAX_ZOOM } from '../cropMath.js'
+import { cropRect, clampCenter, panBy, outputSize, drawBox, croppedName, clampZoom, minZoom, MAX_ZOOM } from '../cropMath.js'
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`)
 
@@ -51,6 +51,17 @@ test('part way out, a tall picture still moves up and down', () => {
   assert.deepEqual(cropRect({ ...crop, cx: 0, cy: 0 }), { sx: -500, sy: 0, sw: 2000, sh: 2000 })
   near(panBy({ ...crop, cx: 0.5, cy: 0.5 }, 300, 100, 500).cx, 0.5)
   near(panBy({ ...crop, cx: 0.5, cy: 0.5 }, 300, 100, 500).cy, 0.5 - 400 / 4000)
+})
+
+test('from zoom 1 up the saved picture is covered to its last pixel', () => {
+  for (const [nw, nh] of [[1711, 2279], [1170, 2532], ...SHAPES]) for (const aspect of [1, 16 / 9]) {
+    for (const zoom of [1, 1.3, 2.468, 3.7]) for (const c of [0, 0.5, 1]) {
+      const rect = cropRect({ nw, nh, aspect, zoom, cx: c, cy: c })
+      const out = outputSize(rect, 1600)
+      const [x, y, w, h] = drawBox({ nw, nh }, rect, out)
+      assert.ok(x <= 0 && y <= 0 && x + w >= out.w && y + h >= out.h, `${nw}x${nh} ${aspect} ${zoom} ${c}`)
+    }
+  }
 })
 
 test('zoom is clamped and shrinks the source rectangle', () => {

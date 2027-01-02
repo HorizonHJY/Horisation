@@ -31,6 +31,7 @@ export default function FramedPhoto({
   // A cached photo can be complete before React attaches onLoad.
   useEffect(() => {
     setFit('cover')
+    setSquare(false)
     if (ref.current?.complete) measure(ref.current)
   }, [src, frame, maxCropped])
 

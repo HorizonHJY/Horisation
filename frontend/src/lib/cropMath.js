@@ -64,6 +64,14 @@ export function outputSize({ sw, sh }, maxW) {
   return { w: Math.max(1, Math.round(sw * k)), h: Math.max(1, Math.round(sh * k)) }
 }
 
+/** Where the whole picture is drawn on a w × h canvas that shows `rect`. Edges
+ *  are rounded, not sizes, so a picture that fills the frame fills it to the last pixel. */
+export function drawBox({ nw, nh }, rect, { w, h }) {
+  const kx = w / rect.sw, ky = h / rect.sh
+  const x = Math.round(-rect.sx * kx), y = Math.round(-rect.sy * ky)
+  return [x, y, Math.round((nw - rect.sx) * kx) - x, Math.round((nh - rect.sy) * ky) - y]
+}
+
 /** `photo.HEIC.png` → `photo.HEIC.jpg`; the export is always JPEG. */
 export function croppedName(name) {
   const base = String(name || '').replace(/\.[^./\\]*$/, '').trim()
