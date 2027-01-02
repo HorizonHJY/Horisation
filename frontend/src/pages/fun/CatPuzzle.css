@@ -31,6 +31,8 @@
 .cp-foot { display: grid; grid-template-columns: 1fr 48px; gap: 8px; }
 .cp-foot .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; font-weight: 600; }
 .cp-foot .btn:last-child { padding: 0; }
+.cp-foot .btn-outline-secondary:disabled { color: var(--text-secondary); border-color: var(--border-medium); opacity: .72; }
+.cp-foot .tnum { width: 24px; margin-right: -32px; text-align: left; }          /* the seconds leave the label where it is */
 
 /* ── The board ─────────────────────────────────────────────── */
 .cp-board {
