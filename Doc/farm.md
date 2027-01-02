@@ -72,7 +72,7 @@ carrot cycle 7 (`'yield'` in the crop's row).
 Net hourly income is `(yield × base_price − seed) / hours` for ordinary crops. Since
 2027-01-02 it **never falls along the unlock order** (coin order and level order each):
 carrot 14, wheat 14.5, soybean 15, corn 15.5, rapeseed 16, sunflower 16.5, cotton 17;
-strawberry 15, watermelon 15.5, grape 16, mango 16.5, durian about 19. A test holds the
+strawberry 15, watermelon 15.5, grape 16, mango 16.5, durian about 17 over its whole life. A test holds the
 order. On soil 2 and 3, where whole units are rounded, carrot is a little ahead of wheat.
 A crop that was already growing at the change keeps the yield it was planted with, and
 stock in a warehouse sells at the day's price. A day's prices are stored when first read,
@@ -172,7 +172,7 @@ Identity comes exclusively from `request.current_user`, never the request body.
 
 | Method | Route | Response / input |
 | --- | --- | --- |
-| GET | `/api/farm/me` | `plots (each with soil 0–3), soils:[{price,bonus,hours_pct}], coins, level, warehouse_count, warehouse_cap, unlocked, free_seeds, items, steals_today, steal_cap, today` |
+| GET | `/api/farm/me` | `plots (each with soil 0–3), soils:[{price,bonus,hours_pct}], coins, level, warehouse_count, warehouse_cap, unlocked, free_seeds, items, today` |
 | GET | `/api/farm/shop` | `categories:[{key,items:[...]}], prices_day`; crop prices/unlocks/planted counts/limits, fertilizer and next plot; plus `progress`, `levels`, `xp_sources` |
 | GET | `/api/farm/prices` | Read-only `day,items:[{slug,zh,en,category,price,prev_price,is_hot}]` for all 12 crops; prices in coins per crop, Chicago business day |
 | GET | `/api/farm/prices/history?crop=&days=7\|30` | Read-only `crop,days,today,points:[{day,price}]`, oldest first, from the first stored day at the earliest, ending today; 400 `UNKNOWN_CROP` / `BAD_RANGE` |
@@ -282,8 +282,7 @@ next-fruit. The new ready time may be in the past. Steal protection is always
 
 A friend steals 1 unit once per `(thief,owner,slot,crop_seq)`, no more than
 10 times per Chicago day from one owner, only after the 30-minute protection window. The
-owner retains at least `ceil(yield_total / 2)` (normally 5); a sixth distinct
-thief is rejected. Both harvest and theft check **total** warehouse capacity
+owner retains at least `ceil(yield_total / 2)`: 5 of 10, or 4 of a carrot's 7. Both harvest and theft check **total** warehouse capacity
 200, then use an atomic stock upsert. Full storage rolls back the entire
 operation, including the thief's unique row, daily count and owner deduction.
 
@@ -703,7 +702,7 @@ focus back to the plot). Geometry is pure and unit-tested in
 - Visits: on entering My Farm, and on `farm_stolen` / `farm_helped`, the page reads
   `/api/farm/log?since=` and says in one notice what friends took and fertilized since the
   last look (`newsLines`). The watermark is `localStorage['farm.stolenSeen.v1:<username>']`;
-  a first visit anchors it silently.
+  a first visit anchors it silently, also with an empty log.
 - Scene (2026-12-24, local / unreleased): `FarmScene.jsx` draws three SVG
   layers. `Backdrop`: sky, sun or moon, clouds, hills, trees, barn and silo,
   windmill, arch, fence. `Lawn`: patches of light, a fixed scatter of grass and

@@ -4473,7 +4473,7 @@ const en = {
     },
     "stealAll": { "button": "Steal all", "done": "Took {n}: {crops}" },
     "helpAll": { "button": "Fertilize all", "done_one": "Fertilized {count} plot, {percent}% faster", "done_other": "Fertilized {count} plots, {percent}% faster each" },
-    "news": { "steal": "{who} took {count}: {crops}", "help_one": "{who} fertilized {count} plot for you", "help_other": "{who} fertilized {count} plots for you", "many": "{n} people, including {name}," },
+    "news": { "steal_one": "{who} took {count} crop", "steal_other": "{who} took {count} crops", "help_one": "{who} fertilized {count} plot", "help_other": "{who} fertilized {count} plots", "many": "{n} friends" },
     "log": { "steal": "{who} took {count} {day}: {crops}", "help_one": "{who} fertilized {count} plot for you {day}", "help_other": "{who} fertilized {count} plots for you {day}", "today": "today", "on": "on {date}" },
     "unlockHow": {
       "you": "{coins} coins · Level {level} {name} · {xp} XP",

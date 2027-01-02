@@ -151,19 +151,14 @@ export function menuModel({ plot, me, crops = [], now = Date.now(), busy = false
   }
 }
 
-/** The crops of one or more log events, summed: [{ crop, n }]. */
-const sumCrops = events => [...events.flatMap(e => e.crops || []).reduce((map, { crop, n }) => map.set(crop, (map.get(crop) || 0) + n), new Map())].map(([crop, n]) => ({ crop, n }))
-
-/** What friends did while I was away, one sentence per kind; the log itself has a line per person and day.
- *  `listCrops` turns [{ crop, n }] into text. */
-export function newsLines(events = [], t, listCrops) {
+/** What friends did while I was away, one short sentence per kind; the log itself names everyone and every crop. */
+export function newsLines(events = [], t) {
   return ['steal', 'help'].flatMap(kind => {
     const mine = events.filter(e => e.kind === kind)
     if (!mine.length) return []
     const people = new Set(mine.map(e => e.actor)).size
-    const name = mine[0].actor_display?.trim() || t('common.member')
     const count = mine.reduce((sum, e) => sum + e.amount, 0)
-    return [t(`farm.news.${kind}`, { who: people > 1 ? t('farm.news.many', { name, n: people }) : name, count, crops: listCrops(sumCrops(mine)) })]
+    return [t(`farm.news.${kind}`, { who: people > 1 ? t('farm.news.many', { n: people }) : mine[0].actor_display?.trim() || t('common.member'), count })]
   })
 }
 

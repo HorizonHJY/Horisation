@@ -4408,7 +4408,7 @@ const zh = {
     },
     "stealAll": { "button": "一键偷菜", "done": "偷到 {n} 个：{crops}" },
     "helpAll": { "button": "一键帮忙施肥", "done": "给 {count} 块地施了肥，各快 {percent}%" },
-    "news": { "steal": "{who}偷走 {count} 个：{crops}", "help": "{who}帮你施肥 {count} 块", "many": "{name}等 {n} 人" },
+    "news": { "steal": "{who}偷走 {count} 个作物", "help": "{who}帮你施肥 {count} 块", "many": "{n} 位好友" },
     "log": { "steal": "{who}{day}偷走 {count} 个：{crops}", "help": "{who}{day}帮你施肥 {count} 块", "today": "今天", "on": " {date} " },
     "unlockHow": {
       "you": "{coins} 金币 · 等级 {level} {name} · {xp} 经验",

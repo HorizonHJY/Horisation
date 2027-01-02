@@ -8,6 +8,10 @@ on:
       - frontend/src/lib/farm*.js
       - frontend/src/lib/cropField.js
       - frontend/src/assets/farm/**
+      - frontend/src/i18n/**
+      - frontend/src/lib/radialMenu.js
+      - frontend/src/lib/useVisit.js
+      - frontend/tests/smoke-lib.mjs
       - frontend/tests/farm-*.mjs
       - frontend/tests/friend-drawer-check.mjs
       - .github/workflows/farm-check.yml

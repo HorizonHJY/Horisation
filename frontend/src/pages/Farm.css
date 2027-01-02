@@ -303,7 +303,7 @@
   .farm-land.farm-land--grew .farm-crop, .farm-land.farm-land--fx-plant .farm-crop, .farm-land--fx-plant .farm-seeds { animation: farm-grow .6s ease-out both; }
   .farm-sparks i { animation: farm-spark .6s ease-out calc(var(--n) * 40ms) both; }
   .farm-feed i { animation: farm-feed .55s ease-in calc(var(--n) * 30ms) both; }
-  .farm-land--fx-help .farm-crop { animation: farm-stretch .5s ease-out .5s both; }
+  .farm-land.farm-land--fx-help[data-stage] .farm-crop { animation: farm-stretch .5s ease-out .5s both; }
   .farm-dirt i { animation: farm-dirt .5s ease-out calc(var(--n) * 25ms) both; }
   .farm-fx--uproot svg { animation: farm-uproot .55s ease-in both; }
   .farm-flight span { animation: farm-fly .85s cubic-bezier(.35, 0, .55, 1) calc(var(--n) * 75ms) both; }

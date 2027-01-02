@@ -37,7 +37,8 @@ async function setup(context, lang, tutorial = false, role = 'horizon') {
   const visitor = { owner:{username:FRIEND,display_name:'Friend Name'}, plots: [plot(0,'carrot','ripe',{stealable:true,stolen_by_me:false,yield_left:987654,yield_total:987654}),plot(1,'wheat','ripe',{stealable:false,stolen_by_me:false,protected_until:iso(1800000)}),plot(2,'corn','ripe',{stealable:false,stolen_by_me:true}),plot(3),plot(4,'durian','ripe',{stealable:true,wither_at:null,durian:{fruits_taken:1,next_fruit_at:iso(-3600000),cycle_ready:true}}),plot(5,'soybean','growing',{helpable:true})], steals_today:0,steal_cap:10 }
   const requests = [], expectedFailures = new Set()
   let logEvents = [{id:3,day:me.today,actor:FRIEND,actor_display:'Friend Name',kind:'steal',amount:5,crops:[{crop:'carrot',n:3},{crop:'wheat',n:2}],created_at:iso(-3600000)},{id:2,day:me.today,actor:NAMELESS,actor_display:null,kind:'help',amount:4,crops:[],created_at:iso(-7200000)},{id:1,day:'2026-12-18',actor:FRIEND,actor_display:'Friend Name',kind:'steal',amount:1,crops:[{crop:'corn',n:1}],created_at:iso(-90000000)}]
-  if (!tutorial) logEvents.push({id:0,day:'2026-12-17',actor:'hidden_owner',kind:'market_click',amount:0,crops:[],created_at:iso(-180000000)})
+  if (tutorial) logEvents = []
+  else logEvents.push({id:0,day:'2026-12-17',actor:'hidden_owner',kind:'market_click',amount:0,crops:[],created_at:iso(-180000000)})
   let failHarvest = false, ready = false, denied = false, failPlant = !tutorial, failSell = true, tutorialReady = false, failPrices = false
   await context.route('**/api/farm/**', async route => {
     const req = route.request(), endpoint = new URL(req.url()).pathname.slice('/api/farm/'.length), body = req.postData() ? req.postDataJSON() : null
@@ -215,7 +216,7 @@ async function run(lang,width,theme) {
     assert.equal(await page.locator('.farm-land[data-slot="2"] .farm-plot-tap').getAttribute('aria-label'),[T.plot.replace('{n}','3'),T.crop.carrot,T.state.ripe].join(' · '))
     assert.equal(await page.locator('.farm-land[data-slot="5"] .farm-plot-tap').getAttribute('aria-label'),[T.plot.replace('{n}','6'),T.crop.soybean,T.stage.growing].join(' · '))
     // What friends did since the stored mark is told once, in one notice, by display name only.
-    const told=[t('farm.news.steal',{who:'Friend Name',count:6,crops:['carrot 3','wheat 2','corn 1'].map(c=>c.split(' ')).map(([c,n])=>t('farm.harvestAll.item',{crop:T.crop[c],n})).join(T.fx.listJoin)}),t('farm.news.help',{who:D.common.member,count:4})].join(' · ')
+    const told=[t('farm.news.steal',{who:'Friend Name',count:6}),t('farm.news.help',{who:D.common.member,count:4})].join(' · ')
     await page.waitForFunction(text=>document.querySelector('.farm-notice').textContent===text,told)
     assert.equal(await page.evaluate(()=>localStorage.getItem('farm.stolenSeen.v1:hidden_owner')),'3')
     const sound = page.locator('.farm-sound')
@@ -464,7 +465,7 @@ async function run(lang,width,theme) {
     await page.evaluate(()=>window.__hzFakeSocket.receive('farm_stolen',{thief_display:'Friend Name',count:1}))
     await page.waitForFunction(()=>document.querySelectorAll('.farm-land:not(.farm-land--locked)').length===12)
     assert.equal(await page.locator('.farm-land--locked').count(),0)
-    await page.waitForFunction(text=>document.querySelector('.farm-notice').textContent===text,t('farm.news.steal',{who:'Friend Name',count:1,crops:t('farm.harvestAll.item',{crop:T.crop.soybean,n:1})}))
+    await page.waitForFunction(text=>document.querySelector('.farm-notice').textContent===text,t('farm.news.steal',{who:'Friend Name',count:1}))
     await layout(page,tag+'-twelve');await shot('twelve')
     // Bottom-right plot, all twelve seeds: the ring moves inward instead of leaving the screen.
     await openPlot(page,11)
@@ -504,6 +505,7 @@ async function tutorialFlow(lang,width,theme) {
     const guide=step=>page.locator(`.farm-tutorial[data-step="${step}"]`)
     const settled=()=>page.waitForFunction(()=>document.querySelector('.farm-panel')?.getAttribute('aria-busy')==='false')
     await guide('plant').waitFor()
+    await page.waitForFunction(()=>localStorage.getItem('farm.stolenSeen.v1:hidden_owner')==='0') // an empty log still sets the mark, so the first visit is news
     assert.equal(await page.locator('.farm-tutorial-target').getAttribute('data-slot'),'0')
     assert.equal(await page.evaluate(()=>localStorage.getItem('farm.tutorial.v1')),'active')
     // The guide opens the first plot's menu itself, with the carrot marked and focused.

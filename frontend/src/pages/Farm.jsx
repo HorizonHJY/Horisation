@@ -89,7 +89,7 @@ export default function Farm() {
     if (READS.includes(view)) read(view)
   }, [view, read])
   useEffect(() => {
-    setBatch(null); setNotice(''); setFailures(prev => ({ ...prev, visitor: '' }))
+    setBatch(null); setNotice(''); setEffect(null); setFailures(prev => ({ ...prev, visitor: '' }))
     if (visiting) read('visitor', `u/${encodeURIComponent(visiting)}`)
     return () => { versions.current.visitor = (versions.current.visitor || 0) + 1 }
   }, [visiting, read])
@@ -129,13 +129,19 @@ export default function Farm() {
     try { seen = localStorage.getItem(newsKey) } catch { /* no storage: nothing is remembered, so nothing is replayed */ return }
     const { ok, events } = await api.get(`/api/farm/log?since=${Number(seen) || 0}`)
     // While a write is out its own answer takes the notice; the news waits for the next look.
-    if (!alive.current || !ok || !events.length || guard.current) return
-    try { localStorage.setItem(newsKey, String(Math.max(...events.map(e => e.id)))) } catch { return }
-    const lines = seen == null ? [] : newsLines(events, t, crops => cropList(crops, t))
+    if (!alive.current || !ok || guard.current) return
+    // The first look anchors the mark even when nothing has happened yet.
+    try { localStorage.setItem(newsKey, String(Math.max(Number(seen) || 0, ...events.map(e => e.id)))) } catch { return }
+    const lines = seen == null ? [] : newsLines(events, t)
     if (lines.length) setNotice(lines.join(' · '))
   }, [newsKey, t])
   // Only while My Farm is on screen, so the notice is seen and not spent in the background.
-  useEffect(() => { if (view === 'my' && !paused) checkNews() }, [checkNews, view, paused])
+  useEffect(() => {
+    if (view !== 'my' || paused) return
+    checkNews()
+    const again = setInterval(checkNews, 30000)
+    return () => clearInterval(again)
+  }, [checkNews, view, paused])
   useEffect(() => {
     const sync = () => setPaused(document.hidden)
     document.addEventListener('visibilitychange', sync)
