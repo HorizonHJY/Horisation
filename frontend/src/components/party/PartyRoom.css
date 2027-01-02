@@ -161,6 +161,10 @@ button.pt-seat:disabled { cursor: default; }
 .pt-step button:hover:not(:disabled) { background: var(--pt-accent); color: var(--pt-accent-ink); }
 .pt-step button:disabled { opacity: 0.35; cursor: default; }
 .pt-step output { padding: 0 6px; text-align: center; font-size: 15px; font-weight: 700; color: var(--pt-text); border-left: 1.5px solid var(--pt-line); border-right: 1.5px solid var(--pt-line); line-height: 44px; }
+.pt-field .radio-inputs { width: auto; min-width: 0; padding: 0; border: 1.5px solid var(--pt-ink); border-radius: 12px; background: var(--pt-tile); }
+.pt-field .radio-inputs .name { min-width: 84px; min-height: 44px; padding: 0 12px; border-radius: 0; color: var(--pt-text); font-size: 15px; }
+.pt-field .radio-inputs input:checked + .name { background: var(--pt-accent); color: var(--pt-accent-ink); }
+.pt-field .radio-inputs input:disabled:not(:checked) + .name { opacity: 0.35; }
 .pt-block h3 { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--pt-text); letter-spacing: 0.04em; }
 .pt-block .pt-fine { margin-top: 10px; }
 

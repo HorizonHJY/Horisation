@@ -467,8 +467,8 @@ TEST_URL=http://127.0.0.1:5411 CK_ACCOUNTS=/abs/accounts.json CK_PLAYERS=6 CK_LA
 SHOT_DIR=/abs/shots PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/cat-king-live.mjs
 ```
 
-`.github/workflows/party-live.yml` plays it with 2, 6 and 10 players, and one round of
-Cheese Thief with 5, when the shared rooms or either game change. Pictures and a
+`.github/workflows/party-live.yml` plays it with 2, 6 and 10 players, and
+Cheese Thief with 5 (plain) and with 6 and 8 (advanced, `CT_ADVANCED=1`), when the shared rooms or either game change. Pictures and a
 recording of one phone are kept for 14 days.
 
 # Chat actions check

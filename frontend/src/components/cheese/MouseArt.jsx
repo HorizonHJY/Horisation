@@ -293,3 +293,22 @@ export function CheeseMark({ size = 18, gone = false, className = '' }) {
     </svg>
   )
 }
+
+/** An iron pot, the same size as the wedge. */
+function PotMark({ size = 18, className = '' }) {
+  return (
+    <svg className={`ct-mark ${className}`.trim()} viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+      <path d="M5 9.6 C5 3.4 19 3.4 19 9.6" fill="none" stroke={INK} strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M3.4 9.8 H20.6 C20.9 16.6 18 20.8 12 20.8 C6 20.8 3.1 16.6 3.4 9.8 Z" fill="#8b8fa8" stroke={INK} strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M6.4 12.6 C6.5 15.2 7.4 17 8.9 18" fill="none" stroke="#c9ccdc" strokeWidth="1.3" strokeLinecap="round" />
+      <rect x="2" y="8.2" width="20" height="2.9" rx="1.4" fill="#a9adc2" stroke={INK} strokeWidth="1.3" />
+    </svg>
+  )
+}
+
+/** What a role carries on its card. Every role's picture is looked up here. */
+const ROLE_MARKS = { thief: CheeseMark, accomplice: CheeseMark, scapegoat: PotMark }
+export function RoleMark({ role, ...rest }) {
+  const Mark = ROLE_MARKS[role]
+  return Mark ? <Mark {...rest} /> : null
+}

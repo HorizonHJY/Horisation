@@ -3856,7 +3856,7 @@ const zh = {
         "t1": "15 秒",
         "r2": "夜里 1 点到 6 点，手机报时",
         "t2": "每个钟头约 14 秒",
-        "r3": "小偷挑同伙，天亮再看一眼身份",
+        "r3": "奶酪大盗挑同伙，天亮再看一眼身份",
         "t3": "半分钟",
         "r4": "讨论（房主可加时或提前投票）",
         "t4": "5 分钟",
@@ -3879,9 +3879,10 @@ const zh = {
         "title": "怎么玩",
         "s1": "每人一只小老鼠、一颗骰子。骰子是几点，夜里几点你就醒一次。",
         "s2": "天黑后所有人闭眼。房主的手机一个钟头一个钟头地叫：叫到你的钟点才睁眼，听到「请闭眼」就闭上。",
-        "s3": "醒着时看手机：还有谁醒着、奶酪还在不在。小偷的钟头一到，奶酪就没了。只有自己醒着的瞌睡虫，可以偷看别人一颗骰子。",
+        "s3": "醒着时看手机：还有谁醒着、奶酪还在不在。奶酪大盗的钟头一到，奶酪就没了。只有自己醒着的瞌睡虫，可以偷看别人一颗骰子。",
         "s4": "天亮后大家开口聊：谁几点醒的、看见了什么。可以说谎。",
-        "s5": "一起投票翻牌。翻出小偷，瞌睡虫赢；没翻出，小偷和同伙赢。"
+        "s5": "一起投票翻牌。翻出奶酪大盗，瞌睡虫赢；没翻出，奶酪大盗和同伙赢。",
+        "s6": "进阶局里藏着一只背锅鼠，夜里和瞌睡虫一样。翻开的牌里有它，它就独自赢。"
       },
       "scene": {
         "hour": "夜里 {n} 点",
@@ -3906,24 +3907,27 @@ const zh = {
       "role": {
         "title": "看身份",
         "body": "用手挡着看。骰子是几点，夜里叫到几点你就睁眼。",
-        "thief": "你是小偷",
+        "thief": "你是奶酪大盗",
         "sleepy": "你是瞌睡虫",
         "accomplice": "你是同伙",
-        "thiefShort": "小偷",
+        "scapegoat": "你是背锅鼠",
+        "thiefShort": "奶酪大盗",
         "sleepyShort": "瞌睡虫",
         "accompliceShort": "同伙",
+        "scapegoatShort": "背锅鼠",
         "thiefHint": "你醒来的那个钟头，奶酪归你。别被认出来。",
         "sleepyHint": "醒来时留意：谁也醒着，奶酪还在不在。",
+        "scapegoatHint": "让大家投你。翻出你，你就独自赢。",
         "wakeOne": "夜里 {n} 点醒",
         "wakeTwo": "夜里 {a} 点和 {b} 点醒"
       },
       "know": {
         "yourAccomplices": "你的同伙：{names}",
         "noAccomplice": "这局你没有同伙",
-        "thiefIs": "小偷是 {name}",
-        "thiefUnknown": "你不知道小偷是谁，帮他别被翻出来",
+        "thiefIs": "奶酪大盗是 {name}",
+        "thiefUnknown": "你不知道奶酪大盗是谁，帮他别被翻出来",
         "otherAccomplice": "另一个同伙：{names}",
-        "sleepy": "你还是瞌睡虫，把小偷找出来"
+        "sleepy": "你还是瞌睡虫，把奶酪大盗找出来"
       },
       "night": {
         "asleep": "你睡着了",
@@ -3942,17 +3946,18 @@ const zh = {
         "noTap": "现在不用点屏幕"
       },
       "pick": {
-        "title": "小偷挑同伙",
-        "youChoose": "你是小偷：挑 {n} 个同伙",
+        "title": "奶酪大盗挑同伙",
+        "youChoose": "你是奶酪大盗：挑 {n} 个同伙",
         "amongWitnesses": "只能挑带奶酪记号的：他们看见了你",
-        "anyone": "点谁都行；到时间没选就随机",
+        "anyone": "点谁都行；到时间没选够就随机",
         "oneWitness": "{name} 看见了你，会成为你的同伙",
         "noWitness": "没人看见你，这局没有同伙",
         "done": "选好了，等口令闭眼",
-        "tapN": "还要选 {n} 个",
+        "chosen": "已选 {n} / {of} 个",
+        "confirm": "确认同伙",
         "onlyMarked": "只能挑带奶酪记号的。",
         "eyesShut": "继续闭眼",
-        "thiefOnly": "现在只有小偷睁眼",
+        "thiefOnly": "现在只有奶酪大盗睁眼",
         "nothingToDo": "不用选，等口令闭眼"
       },
       "discuss": {
@@ -3963,19 +3968,20 @@ const zh = {
         "addMinute": "加 1 分钟"
       },
       "vote": {
-        "title": "投票：谁是小偷？",
+        "title": "投票：谁是奶酪大盗？",
         "choose": "点一只老鼠",
         "confirm": "投给 {name}",
         "youVoted": "你投给了 {name}。等其他人。",
         "progress": "已投 {n} / {total}"
       },
       "result": {
-        "sleepyWin": "抓到小偷了，瞌睡虫赢！",
-        "thiefWin": "没翻出小偷，小偷一伙得手！",
-        "nobodyVoted": "没有人投票，小偷得手！",
+        "sleepyWin": "抓到奶酪大盗了，瞌睡虫赢！",
+        "scapegoatWin": "翻出了背锅鼠，它独自赢！",
+        "thiefWin": "没翻出来，奶酪大盗一伙得手！",
+        "nobodyVoted": "没有人投票，奶酪大盗得手！",
         "youWin": "你赢了",
         "youLose": "你输了",
-        "thiefWas": "小偷是 {name}，夜里 {n} 点拿走了奶酪。",
+        "thiefWas": "奶酪大盗是 {name}，夜里 {n} 点拿走了奶酪。",
         "flipped": "翻开的牌",
         "noFlip": "没有牌被翻开。",
         "votes": "{n} 票",
@@ -3987,11 +3993,11 @@ const zh = {
         "took": "{name} 拿走了奶酪",
         "peeked": "{by} 偷看了 {name} 的骰子（{n} 点）",
         "noAccompliceFour": "4 人局没有同伙。",
-        "noAccomplice": "没人看见小偷，这局没有同伙。",
+        "noAccomplice": "没人看见奶酪大盗，这局没有同伙。",
         "how": {
-          "witness": "{names} 撞见了小偷，成了同伙。",
-          "chosen": "小偷挑了 {names} 当同伙。",
-          "random": "小偷没来得及选，{names} 被随机选成同伙。"
+          "witness": "{names} 撞见了奶酪大盗，成了同伙。",
+          "chosen": "奶酪大盗挑了 {names} 当同伙。",
+          "random": "奶酪大盗没来得及选，{names} 被随机选成同伙。"
         }
       },
       "say": {
@@ -4009,8 +4015,8 @@ const zh = {
         "close4": "四点的老鼠请闭眼",
         "close5": "五点的老鼠请闭眼",
         "close6": "六点的老鼠请闭眼",
-        "pickOpen": "小偷请睁眼，选你的同伙",
-        "pickClose": "小偷请闭眼",
+        "pickOpen": "奶酪大盗请睁眼，选你的同伙",
+        "pickClose": "奶酪大盗请闭眼",
         "dawn": "天亮了，大家请睁眼，先看自己的身份"
       },
       "err": {
@@ -4022,7 +4028,10 @@ const zh = {
         "EXTEND_LIMIT": "不能再加时了。"
       },
       "settings": {
-        "title": "这一桌的节奏",
+        "title": "这一桌的规则",
+        "advanced": "玩法",
+        "mode0": "普通",
+        "mode1": "进阶",
         "hour": "每个钟头",
         "discuss": "讨论",
         "vote": "投票",

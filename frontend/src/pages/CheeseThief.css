@@ -209,6 +209,10 @@
 /* Night tiles look the same whether or not this phone may press one. */
 .ct-tile--night[aria-disabled="true"] { cursor: default; }
 .ct-tile--night[aria-disabled="true"]:active { transform: none; box-shadow: 0 3px 0 var(--pt-ink); }
+/* The same on every phone: no press, no hover glow. */
+.ct-board__confirm.pt-btn--primary:not(:disabled):is(:hover, :active) { transform: none; box-shadow: 0 3px 0 var(--pt-ink); filter: none; }
+/* On a phone the kitchen gives up its top half (the window) to the button, which then sits where the last row of tiles was. */
+@media (max-width: 959.98px) { .pt-stage:has(.ct-board__confirm) .ct-scene { margin-top: -30%; } }
 .pt-stage[data-time="dawn"] .ct-tile.is-picked { border-color: var(--pt-ink); box-shadow: 0 0 0 3px var(--pt-accent-deep), 0 3px 0 var(--pt-ink); }
 .pt-stage[data-time="dawn"] .ct-tile.is-picked .ct-tile__mark { color: #8a4b06; border-color: var(--pt-accent-deep); }
 .ct-voted { display: grid; justify-items: center; gap: 10px; padding: 10px 0; }
@@ -217,7 +221,8 @@
 .ct-verdict { padding: 16px 16px 14px; border-radius: 18px; border: 1.5px solid var(--pt-ink); box-shadow: 0 4px 0 var(--pt-ink); text-align: center; }
 .ct-verdict--sleepy { background: linear-gradient(180deg, #d9f0e4, #bfe3d0); }
 .ct-verdict--thief { background: linear-gradient(180deg, #ffe6a6, #ffd45c); }
-.ct-verdict h2 { margin: 2px 0 6px; font-size: 23px; font-weight: 800; color: var(--pt-ink); line-height: 1.25; }
+.ct-verdict--scapegoat { background: linear-gradient(180deg, #ebe4f4, #d3c6e6); }
+.ct-verdict h2 { margin: 2px 0 6px; font-size: 23px; font-weight: 800; color: var(--pt-ink); line-height: 1.25; text-wrap: balance; }
 .ct-verdict p { margin: 0; font-size: 14.5px; color: #4a4866; }
 .ct-verdict__you { font-weight: 700; letter-spacing: 0.08em; min-height: 1.2em; }
 .ct-flips { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
@@ -237,11 +242,13 @@
 }
 .ct-flip__face { transform: rotateY(180deg); background: #fffdf7; color: var(--pt-ink); font-size: 13.5px; padding: 6px; text-align: center; }
 .ct-flip__face--thief { background: #ffe9e4; }
+.ct-flip__face--scapegoat { background: #f4effa; }
 .ct-flip__face b { max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ct-flip__votes { font-size: 13px; color: var(--pt-text-2); }
 .ct-role { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1.5px solid var(--pt-ink); white-space: nowrap; }
 .ct-role--thief { background: var(--ct-rose); color: #3d0d08; }
 .ct-role--accomplice { background: #ffd98a; color: #4a2f00; }
+.ct-role--scapegoat { background: #d3c6e6; color: #2f2150; }
 .ct-role--sleepy { background: #cfdcf5; color: #1f2b57; }
 .ct-table { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .ct-table li {

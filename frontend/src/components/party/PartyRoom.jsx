@@ -6,6 +6,7 @@ import AddFriendButton from '../AddFriendButton'
 import InviteFriends from '../InviteFriends'
 import { ConfirmDialog } from '../Modal'
 import { PageHead } from '../PageShell'
+import { TabBar } from '../ModuleShell'
 import ShareButton from '../ShareButton'
 import './PartyRoom.css'
 
@@ -73,7 +74,8 @@ export function PartyEntry({ p, children }) {
 }
 
 /** The waiting room: the code, the seats, the host's settings, start.
- *  `face(player)` draws a player; `settings` is [key, text of its value];
+ *  `face(player)` draws a player; `settings` is [key, text of its value,
+ *  the values to pick from when it is a choice and not a number];
  *  `foot`, `settingsNote` and `startNote` are the game's own extras. */
 export function PartyLobby({ p, face, settings, foot, settingsNote, startNote, onStart, children }) {
   const { t } = useI18n()
@@ -129,7 +131,7 @@ export function PartyLobby({ p, face, settings, foot, settingsNote, startNote, o
       </div>
       <section className="pt-pacebox" aria-label={tx('settings.title')}>
         <h2>{tx('settings.title')}</h2>
-        {settings.filter(([k]) => limits[k]).map(([k, show]) => {
+        {settings.filter(([k]) => limits[k]).map(([k, show, choices]) => {
           const value = room.settings[k]
           const label = tx(`settings.${k}`)
           const step = (dir, name, Icon) => {
@@ -142,7 +144,10 @@ export function PartyLobby({ p, face, settings, foot, settingsNote, startNote, o
           return (
             <div className="pt-field" key={k}>
               <span className="pt-field__label">{label}</span>
-              {isHost ? (
+              {isHost && choices ? (
+                <TabBar name={`pt-${k}`} label={label} className="" value={value} onChange={v => busy || send('settings', { [k]: v })}
+                  disabled={limits[k].min === limits[k].max} tabs={choices.map(c => ({ key: c, label: show(c) }))} />
+              ) : isHost ? (
                 <span className="pt-step">
                   {step(-1, 'less', Minus)}
                   <output className="tnum" aria-live="polite">{show(value)}</output>

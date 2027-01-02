@@ -3939,7 +3939,8 @@ const en = {
         "s2": "At nightfall everyone closes their eyes. The host's phone calls the hours one by one: open your eyes only at yours, and close them when it says so.",
         "s3": "While you are up, read your phone: who else is awake, and whether the cheese is still there. In the thief's hour it goes. A sleepyhead awake alone may peek at one die.",
         "s4": "In the morning, talk: who woke when, and what they saw. Lying is allowed.",
-        "s5": "Vote together and turn a card. Find the thief and the sleepyheads win; miss, and the thief's side wins."
+        "s5": "Vote together and turn a card. Find the thief and the sleepyheads win; miss, and the thief's side wins.",
+        "s6": "An advanced round hides one scapegoat, who spends the night like a sleepyhead. If it is among the cards turned over, it wins alone."
       },
       "scene": {
         "hour": "{n} a.m.",
@@ -3967,11 +3968,14 @@ const en = {
         "thief": "You are the thief",
         "sleepy": "You are a sleepyhead",
         "accomplice": "You are an accomplice",
+        "scapegoat": "You are the scapegoat",
         "thiefShort": "Thief",
         "sleepyShort": "Sleepyhead",
         "accompliceShort": "Accomplice",
+        "scapegoatShort": "Scapegoat",
         "thiefHint": "The cheese is yours the hour you wake. Do not get caught.",
         "sleepyHint": "When you wake, note who else is up and whether the cheese is there.",
+        "scapegoatHint": "Get them to vote for you. Turned over, you win alone.",
         "wakeOne": "Awake at {n} a.m.",
         "wakeTwo": "Awake at {a} and {b} a.m."
       },
@@ -4012,7 +4016,8 @@ const en = {
         "eyesShut": "Keep your eyes shut",
         "thiefOnly": "Only the thief is awake now",
         "nothingToDo": "Nothing to choose. Wait for the call",
-        "tapN": "{n} more to choose"
+        "chosen": "{n} of {of} chosen",
+        "confirm": "Confirm accomplice"
       },
       "discuss": {
         "title": "Morning. Talk it over",
@@ -4030,6 +4035,7 @@ const en = {
       },
       "result": {
         "sleepyWin": "Caught! The sleepyheads win.",
+        "scapegoatWin": "That was the scapegoat, who wins alone!",
         "thiefWin": "Wrong card. The thief's side wins.",
         "nobodyVoted": "Nobody voted. The thief gets away.",
         "youWin": "You won",
@@ -4082,7 +4088,10 @@ const en = {
         "EXTEND_LIMIT": "No more time can be added."
       },
       "settings": {
-        "title": "Pace of this table",
+        "title": "Rules of this table",
+        "advanced": "Game",
+        "mode0": "Classic",
+        "mode1": "Advanced",
         "hour": "Each hour",
         "discuss": "Talk",
         "vote": "Vote",

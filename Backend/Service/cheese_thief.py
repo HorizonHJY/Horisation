@@ -13,6 +13,10 @@ stores those three and asks this module what they mean right now.
     6 players   the thief picks 1; they know each other
     7 players   the thief picks 2; the two know each other, not the thief
     8 players   the thief picks 2; all three know each other
+
+An advanced round (6 players and up) hides one scapegoat among the
+sleepyheads. Its night is a sleepyhead's and the thief may pick it like
+anybody else, but it is out for itself: turned over in the vote, it wins alone.
 """
 
 from Backend.Service import party_settings
@@ -34,12 +38,15 @@ DEFAULT_DURATIONS = {
 }
 
 # What the host may change in the waiting room. Defined here and nowhere
-# else: the API hands this table to the page.
+# else: the API hands this table to the page (see `limits`). `advanced` is a
+# switch, 0 or 1; the others are seconds.
 SETTINGS = {
     'hour':    {'min': 5,   'max': 30,  'step': 5,  'default': 5},
     'discuss': {'min': 120, 'max': 600, 'step': 60, 'default': 300},
     'vote':    {'min': 15,  'max': 60,  'step': 15, 'default': 30},
+    'advanced': {'min': 0,  'max': 1,   'step': 1,  'default': 0},
 }
+ADVANCED_MIN = 6          # fewer people than this always play the plain game
 EXTEND_STEP = 60          # one tap of "+1 minute" during the talk
 EXTEND_MAX = 300          # at most this much added to one round
 
@@ -62,9 +69,14 @@ def clean_settings(current: dict, changes) -> dict | None:
     return party_settings.clean(SETTINGS, current, changes)
 
 
+def limits(n: int) -> dict:
+    """SETTINGS as they stand with `n` people in the room."""
+    return {**SETTINGS, 'advanced': {**SETTINGS['advanced'], 'max': int(n >= ADVANCED_MIN)}}
+
+
 def durations(settings=None) -> dict:
     d = dict(DEFAULT_DURATIONS)
-    for key in SETTINGS:
+    for key in d:
         if settings and key in settings:
             d[key] = int(settings[key])
     return d
@@ -240,19 +252,23 @@ def knowledge(n: int, user: str, thief: str, accomplices: list[str]) -> dict:
     return {'thief': thief, 'accomplices': others}
 
 
-def final_role(user: str, thief: str, accomplices: list[str]) -> str:
+def role_of(user: str, thief: str, accomplices=(), scapegoat: str | None = None) -> str:
+    """A scapegoat the thief picked stays the scapegoat."""
     if user == thief:
         return 'thief'
+    if user == scapegoat:
+        return 'scapegoat'
     return 'accomplice' if user in accomplices else 'sleepy'
 
 
 # ── The vote ─────────────────────────────────────────────────────────────────
 
-def tally(votes: dict, thief: str) -> dict:
+def tally(votes: dict, thief: str, scapegoat: str | None = None) -> dict:
     """`votes` maps voter -> target or None (abstained).
-    The most-voted are turned over, ties all together. A thief among them means
-    the sleepyheads win; anything else — an accomplice turned over, or no vote
-    at all — is the thief's night."""
+    The most-voted are turned over, ties all together. A scapegoat among them
+    wins alone, whoever else is there. Otherwise a thief among them means the
+    sleepyheads win; anything else — an accomplice turned over, or no vote at
+    all — is the thief's night."""
     counts: dict[str, int] = {}
     for target in votes.values():
         if target:
@@ -262,5 +278,6 @@ def tally(votes: dict, thief: str) -> dict:
     top = max(counts.values())
     flipped = sorted(u for u, c in counts.items() if c == top)
     return {'counts': counts, 'flipped': flipped,
-            'winner': 'sleepy' if thief in flipped else 'thief',
+            'winner': ('scapegoat' if scapegoat in flipped
+                       else 'sleepy' if thief in flipped else 'thief'),
             'total': sum(counts.values())}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pollMs, sceneFor, stepAt, cueFor, fmtSetting, lookOf, iWon, tapKey } from '../cheeseThief.js'
+import { pollMs, sceneFor, stepAt, cueFor, fmtSetting, lookOf, iWon, tapKey, toggleChoice } from '../cheeseThief.js'
 import {
   betterSample, cleanCode, clockSample, fmtClock, nameOf, phaseProgress, secondsLeft, sharePath, stepValue,
 } from '../partyRoom.js'
@@ -85,6 +85,8 @@ test('settings step inside the limits the server sent', () => {
   assert.deepEqual(fmtSetting('discuss', 300), { n: 5, unit: 'minutes' })
   assert.deepEqual(fmtSetting('hour', 15), { n: 15, unit: 'seconds' })
   assert.deepEqual(fmtSetting('vote', 45), { n: 45, unit: 'seconds' })
+  assert.equal(fmtSetting('advanced', 0).unit, 'mode0')
+  assert.equal(fmtSetting('advanced', 1).unit, 'mode1')
 })
 
 test('roster helpers, link and code', () => {
@@ -109,8 +111,25 @@ test('who won, from the viewer side', () => {
   assert.equal(iWon(result, 'nobody'), null)
 })
 
+test('a scapegoat wins alone or not at all', () => {
+  const players = ['thief', 'accomplice', 'sleepy', 'scapegoat'].map(role => ({ username: role, role }))
+  const winners = winner => players.filter(x => iWon({ winner, players }, x.username)).map(x => x.role)
+  assert.deepEqual(winners('scapegoat'), ['scapegoat'])
+  assert.deepEqual(winners('sleepy'), ['sleepy'])
+  assert.deepEqual(winners('thief'), ['thief', 'accomplice'])
+})
+
 test('tap key changes with the hour and the round', () => {
   const room = { code: 'K', round: 1, phase: { name: 'night', hour: 2 } }
   assert.notEqual(tapKey(room), tapKey({ ...room, phase: { name: 'night', hour: 3 } }))
   assert.notEqual(tapKey(room), tapKey({ ...room, round: 2 }))
+})
+
+test('the thief can change the choice until it is confirmed', () => {
+  assert.deepEqual(toggleChoice([], 'a', 1), ['a'])
+  assert.deepEqual(toggleChoice(['a'], 'a', 1), [])            // tapped again: let go
+  assert.deepEqual(toggleChoice(['a'], 'b', 1), ['b'])         // one to pick: the new one takes its place
+  assert.deepEqual(toggleChoice(['a'], 'b', 2), ['a', 'b'])
+  assert.deepEqual(toggleChoice(['a', 'b'], 'c', 2), ['b', 'c'])
+  assert.deepEqual(toggleChoice(['a', 'b'], 'a', 2), ['b'])
 })
