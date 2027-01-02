@@ -5,6 +5,7 @@ import REACTIONS from '../lib/reactions.json'
 import MORE_REACTIONS from '../lib/moreReactions.json'
 import { nameStickers, typeStickers } from '../lib/stickers'
 import { copyPicture } from '../lib/clipboardPicture'
+import { isImeEnter } from '../lib/enterSubmit'
 
 /* A message in a chat with a friend or a group: the bubble, the message it
    answers, its reactions, and the menu that a long press opens. */
@@ -192,7 +193,7 @@ function DraftBar({ label, cancelLabel, onCancel, className = '', children }) {
   const cancel = useRef(onCancel)
   cancel.current = onCancel
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape' && !e.isComposing) { e.stopPropagation(); cancel.current() } }   // the chat stays
+    const onKey = (e) => { if (e.key === 'Escape' && !isImeEnter(e)) { e.stopPropagation(); cancel.current() } }   // the chat stays
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [])
