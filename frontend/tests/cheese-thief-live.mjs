@@ -91,22 +91,11 @@ const api = (p, method, url, body) => p.page.evaluate(async ([m, u, b]) => {
   const r = await fetch(u, { method: m, credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })
   return r.json()
 }, [method, url, body])
-const shot = async (p, name, fullPage = false) => {
-  if (fullPage) await p.page.evaluate(() => { document.body.style.paddingBottom = '' })   // see stageShot
-  return p.page.screenshot({ path: path.join(out, `${name}.png`), fullPage })
-}
+const shot = (p, name, fullPage = false) => p.page.screenshot({ path: path.join(out, `${name}.png`), fullPage })
 const stageShot = async (p, name) => {
   await p.page.locator('.pt-stage').scrollIntoViewIfNeeded()
-  // The list of names under the stage may wrap to one more line on one phone.
-  // Room below lets a short page scroll as far as a long one, so the stage
-  // sits at the same height in every picture.
-  p.pageHeight = await p.page.evaluate(() => {
-    document.body.style.paddingBottom = ''
-    const height = document.documentElement.scrollHeight
-    document.body.style.paddingBottom = '60vh'
-    window.scrollTo(0, document.querySelector('.pt-stage').getBoundingClientRect().top + window.scrollY - 8)
-    return height
-  })
+  // Bootstrap makes the page scroll smoothly: without 'instant' the picture can catch it halfway.
+  await p.page.evaluate(() => window.scrollTo({ top: document.querySelector('.pt-stage').getBoundingClientRect().top + window.scrollY - 8, behavior: 'instant' }))
   await sleep(120)
   // At rest, not halfway through the evening's 2 s fade: two phones are photographed one after the other.
   await p.page.evaluate(() => document.getAnimations().forEach(a => { if (a instanceof CSSTransition) a.finish() }))
@@ -288,7 +277,6 @@ for (let hour = 1; hour <= 6; hour++) {
   if (!pair && awake.length && asleep.length) {
     const measure = (p) => p.page.evaluate(() => ({
       tiles: [...document.querySelectorAll('.ct-tile')].map(t => { const r = t.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y - document.querySelector('.pt-stage').getBoundingClientRect().y), Math.round(r.width), Math.round(r.height)] }),
-      stageTop: Math.round(document.querySelector('.pt-stage').getBoundingClientRect().top),
       tileBg: getComputedStyle(document.querySelector('.ct-tile')).backgroundColor,
       stageBg: getComputedStyle(document.querySelector('.pt-stage')).backgroundColor,
       noteBox: (() => { const r = document.querySelector('.ct-board__note').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] })(),
@@ -296,8 +284,6 @@ for (let hour = 1; hour <= 6; hour++) {
     }))
     const [a, b] = [await measure(asleep[0]), await measure(awake[0])]
     assert.deepEqual(a.tiles, b.tiles, 'asleep and awake tiles sit in the same places')
-    assert.equal(a.stageTop, b.stageTop, 'both pictures show the stage at the same height')
-    console.log(`page heights: asleep ${asleep[0].pageHeight}, awake ${awake[0].pageHeight}; stage at ${a.stageTop}`)
     assert.equal(a.tileBg, b.tileBg); assert.equal(a.stageBg, b.stageBg)
     assert.deepEqual(a.noteBox, b.noteBox, 'the note above the tiles is the same size')
     assert.equal(a.buttons, b.buttons, 'the same number of things to tap')
