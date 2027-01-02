@@ -23,9 +23,9 @@ from Backend.Service.ai.service import BUSINESS_TZ, today_key
 
 _SET = json.loads((Path(__file__).resolve().parents[1] / 'data' / 'cat_levels.json').read_text())
 START, LEVELS, DAILY = _SET['start'], _SET['levels'], _SET['daily']
-# By number, in the order they are played. The other numbers up to 100 were puzzles in
-# 1.1.60: their clears are kept, and those above 20 still count on the leaderboard.
-FIRST, COUNTS_ABOVE = 101, 20
+# By number, in the order they are played. The other numbers up to 200 were puzzles in
+# earlier releases: their clears are kept, and those above 20 still count.
+FIRST, COUNTS_ABOVE = 201, 20
 PUZZLES = {**{int(n): regions for n, regions in START.items()}, **dict(enumerate(LEVELS, FIRST))}
 LIMIT, LEADERS = 20, 100
 
@@ -87,21 +87,26 @@ def _clears(username) -> dict:
 
 
 def reached(username) -> dict:
-    """The level this person is at, or when the next ones open, or nothing when all are cleared."""
+    """The level this person is at, or when the next ones open, or nothing when all are cleared.
+    Their place among the levels is how many they cleared, whichever puzzles those were."""
     clears = _clears(username)
-    level = next((n for n in PUZZLES if n not in clears), None)
-    if level is None:
+    for number, level in enumerate(map(int, START), 1):
+        if level not in clears:
+            return {'level': level, 'regions': PUZZLES[level], 'number': number, 'of': len(START)}
+    counted = [at for n, at in clears.items() if n > COUNTS_ABOVE]
+    if len(counted) >= len(LEVELS):
         return {}
-    if level < FIRST:
-        return {'level': level, 'regions': PUZZLES[level], 'number': list(PUZZLES).index(level) + 1, 'of': len(START)}
     since, until = _window()
-    if sum(n >= FIRST and at >= since for n, at in clears.items()) >= LIMIT:
+    if sum(at >= since for at in counted) >= LIMIT:
         return {'limit': LIMIT, 'opens_at': until}
-    return {'level': level, 'regions': PUZZLES[level], 'number': sum(n > COUNTS_ABOVE for n in clears) + 1}
+    level = FIRST + len(counted)
+    return {'level': level, 'regions': PUZZLES[level], 'number': len(counted) + 1}
 
 
 def clear_level(username, level: int, cats) -> bool:
     """Only the level they are at. One they already have is fine too: the answer may have got lost."""
+    if COUNTS_ABOVE < level < FIRST:
+        return True                          # from a page opened before its puzzle was replaced: nothing to write, it moves on
     if level not in PUZZLES or not solved(PUZZLES[level], cats):
         return False
     if level not in _clears(username) and reached(username).get('level') != level:

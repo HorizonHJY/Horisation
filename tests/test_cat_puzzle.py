@@ -132,14 +132,20 @@ def test_twenty_levels_every_six_hours(client, now, opens):
     assert [client.clear('a').get('limit') for _ in range(20)] == [None] * 19 + [20]
 
 
-def test_clears_of_the_first_release_are_kept(client):
-    keep('a', range(1, 41))                                                # 20 to learn with, 20 that count
+def test_clears_of_earlier_releases_are_kept_and_say_how_far_somebody_is(client):
+    keep('a', [*range(1, 31), *range(101, 111)])                           # 20 to learn with, 10 + 10 that count
     keep('b', [1, 2])
-    assert client('a', 'GET', '/level')[1] == {'ok': True, 'level': db.FIRST, 'regions': db.LEVELS[0], 'number': 21}
+    assert client('a', 'GET', '/level')[1] == {'ok': True, 'level': db.FIRST + 20, 'regions': db.LEVELS[20], 'number': 21}
+    assert client('a', 'POST', '/level/111', cats=[0]) == client('a', 'GET', '/level')     # a page from before: no clear, but it goes on
     assert client('b', 'GET', '/level')[1]['level'] == 10
     client.clear('a')
     board = client('b', 'GET', '/leaderboard/levels')[1]
     assert [(r['username'], r['cleared']) for r in board['rows']] == [('a', 21)] and board['me'] is None
+
+
+def test_old_clears_use_up_the_twenty_too(client):
+    keep('a', [*map(int, db.START), *range(101, 120)], at=client.now['ms'])
+    assert client.clear('a')['limit'] == 20
 
 
 def test_after_the_last_level_there_is_nothing_left(client):
@@ -166,6 +172,14 @@ def test_daily_clock_starts_once_and_the_first_clear_stands(client):
     assert client('a', 'POST', '/daily/clear', day=first['day'], cats=cats)[1]['ms'] == 42_345
     client.now['ms'] += 60_000
     assert client('a', 'POST', '/daily/clear', day=first['day'], cats=cats)[1]['ms'] == 42_345
+
+
+def test_daily_puzzles_of_the_days_around_the_release_stay():
+    """Tiers 3 to 5 begin on 4 January 2027. Whoever opened one of the days before keeps that puzzle."""
+    assert [db.daily_puzzle(f'2027-01-0{d}') for d in (1, 2, 3)] == [
+        'BBBAAAABBBCCCCDDCCCEEDEEEEEEFFEEEEEFFEEEEEFFEEGGE',
+        'DDACCCCDDACCCBDCCCCCBDDCCCCBFDCCCEEFDCCGGGFCCCGGG',
+        'EECCCCAEEBCCCAEEECCCCDEEEECCDFFEEEEFFFFEEEGGFFFEE']
 
 
 def test_daily_needs_an_opened_day_and_survives_midnight(client):
