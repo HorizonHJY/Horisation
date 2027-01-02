@@ -658,10 +658,48 @@ def _get_plot(s, owner, slot, now):
     return _settle(s, row, now)
 
 
+def _plant(s, owner, level, row, slug, now):
+    """Sow one settled, empty plot and pay for its seed. What it refuses, it refuses
+    before anything is written for this plot."""
+    c = cfg.CROPS[slug]
+    unlocked = s.get(FarmCropUnlock, (owner, slug))
+    if (c['unlock_level'] and level < c['unlock_level']) or (slug != 'carrot' and unlocked is None):
+        raise FarmError('CROP_LOCKED', 'This crop is not unlocked.', 403)
+    pit = cfg.TREE_PITS.get(row.slot)
+    if pit is None and slug in cfg.TREE_CROPS:
+        raise FarmError('TREE_NEEDS_PIT', 'Trees grow in a tree pit, not in the field.')
+    if pit is not None and slug not in pit['crops']:
+        raise FarmError('PIT_WRONG_CROP', 'This pit is for another tree.')
+    if slug == 'durian' and unlocked.free_seeds > 0:
+        used = s.execute(update(FarmCropUnlock).where(
+            FarmCropUnlock.owner == owner, FarmCropUnlock.crop == slug,
+            FarmCropUnlock.free_seeds > 0).values(free_seeds=FarmCropUnlock.free_seeds - 1))
+        if used.rowcount != 1:
+            raise FarmError('CROP_LOCKED', 'Free sapling is unavailable.', 403)
+        _debit(s, owner, 0, 'buy_seed', 'durian:free')
+    else:
+        _debit(s, owner, c['seed'], 'buy_seed', slug)
+    first_carrot = slug == 'carrot' and s.scalar(select(FarmPlot.slot).where(
+        FarmPlot.owner == owner, FarmPlot.crop_seq != 0).limit(1)) is None
+    soil = cfg.SOILS[row.soil]
+    ready = now + (timedelta(seconds=60) if first_carrot else _grow_time(slug, row.soil))
+    total = c['yield'] + soil['bonus']
+    changed = s.execute(update(FarmPlot).where(
+        FarmPlot.owner == owner, FarmPlot.slot == row.slot, FarmPlot.crop.is_(None),
+        FarmPlot.crop_seq == row.crop_seq).values(
+            crop=slug, planted_at=now, ready_at=ready,
+            wither_at=None if slug == 'durian' else ready + timedelta(hours=cfg.WITHER_HOURS),
+            yield_total=total, yield_left=total, crop_seq=FarmPlot.crop_seq + 1,
+            fertilizer_used=0, fruits_taken=0, next_fruit_at=ready if slug == 'durian' else None,
+            updated_at=now))
+    if changed.rowcount != 1:
+        raise FarmError('PLOT_NOT_EMPTY', 'This plot was just planted.')
+    s.refresh(row)
+
+
 def plant(owner, slot, slug):
     _validate_slot(slot)
-    c = cfg.crop(slug)
-    if c is None:
+    if cfg.crop(slug) is None:
         raise FarmError('UNKNOWN_CROP', 'Unknown crop.')
     day, level = today_key(), _level(owner)
     with _write_session() as s:
@@ -671,40 +709,41 @@ def plant(owner, slot, slug):
         row = _get_plot(s, owner, slot, now)
         if row.crop:
             raise FarmError('PLOT_NOT_EMPTY', 'Harvest this plot first.')
-        unlocked = s.get(FarmCropUnlock, (owner, slug))
-        if (c['unlock_level'] and level < c['unlock_level']) or (slug != 'carrot' and unlocked is None):
-            raise FarmError('CROP_LOCKED', 'This crop is not unlocked.', 403)
-        pit = cfg.TREE_PITS.get(slot)
-        if pit is None and slug in cfg.TREE_CROPS:
-            raise FarmError('TREE_NEEDS_PIT', 'Trees grow in a tree pit, not in the field.')
-        if pit is not None and slug not in pit['crops']:
-            raise FarmError('PIT_WRONG_CROP', 'This pit is for another tree.')
-        if slug == 'durian' and unlocked.free_seeds > 0:
-            used = s.execute(update(FarmCropUnlock).where(
-                FarmCropUnlock.owner == owner, FarmCropUnlock.crop == slug,
-                FarmCropUnlock.free_seeds > 0).values(free_seeds=FarmCropUnlock.free_seeds - 1))
-            if used.rowcount != 1:
-                raise FarmError('CROP_LOCKED', 'Free sapling is unavailable.', 403)
-            _debit(s, owner, 0, 'buy_seed', 'durian:free')
-        else:
-            _debit(s, owner, c['seed'], 'buy_seed', slug)
-        first_carrot = slug == 'carrot' and s.scalar(select(FarmPlot.slot).where(
-            FarmPlot.owner == owner, FarmPlot.crop_seq != 0).limit(1)) is None
-        soil = cfg.SOILS[row.soil]
-        ready = now + (timedelta(seconds=60) if first_carrot else _grow_time(slug, row.soil))
-        total = c['yield'] + soil['bonus']
-        changed = s.execute(update(FarmPlot).where(
-            FarmPlot.owner == owner, FarmPlot.slot == slot, FarmPlot.crop.is_(None),
-            FarmPlot.crop_seq == row.crop_seq).values(
-                crop=slug, planted_at=now, ready_at=ready,
-                wither_at=None if slug == 'durian' else ready + timedelta(hours=cfg.WITHER_HOURS),
-                yield_total=total, yield_left=total, crop_seq=FarmPlot.crop_seq + 1,
-                fertilizer_used=0, fruits_taken=0, next_fruit_at=ready if slug == 'durian' else None,
-                updated_at=now))
-        if changed.rowcount != 1:
-            raise FarmError('PLOT_NOT_EMPTY', 'This plot was just planted.')
-        s.refresh(row)
+        _plant(s, owner, level, row, slug, now)
         return {**_me_snapshot(s, owner, level, day), 'planted': _plot_dict(row, now)}
+
+
+def plant_all(owner):
+    """The field crop sown last (carrot for a new farm) on every empty field plot,
+    in slot order, in one transaction.
+
+    Every plot pays and grows as a single planting would. Coins that run out end
+    it; the plots left are reported. A repeated call finds nothing empty, so it
+    cannot pay twice.
+    """
+    day, level = today_key(), _level(owner)
+    with _write_session() as s:
+        _prepare(s, owner, level, day)
+        now = _utcnow()
+        empty = [row for row in _settle_owner(s, owner, now) if not row.crop and row.slot not in cfg.TREE_PITS]
+        if not empty:
+            raise FarmError('PLOT_NOT_EMPTY', 'Harvest this plot first.')
+        # Every sowing leaves a ledger row, a free carrot included.
+        slug = s.scalar(select(FarmCoinLedger.ref).where(
+            FarmCoinLedger.owner == owner, FarmCoinLedger.kind == 'buy_seed',
+            FarmCoinLedger.ref.in_(set(cfg.CROPS) - cfg.TREE_CROPS)).order_by(FarmCoinLedger.id.desc()).limit(1)) or 'carrot'
+        planted = []
+        for row in empty:
+            try:
+                _plant(s, owner, level, row, slug, now)
+            except InsufficientCoins:
+                if not planted:
+                    raise
+                break
+            planted.append(row.slot)
+        return {**_me_snapshot(s, owner, level, day), 'crop': slug, 'planted': planted,
+                'cost': len(planted) * cfg.CROPS[slug]['seed'],
+                'skipped': [{'slot': row.slot, 'code': 'INSUFFICIENT_COINS'} for row in empty[len(planted):]]}
 
 
 def _add_to_warehouse(s, owner, slug, quantity):

@@ -1,5 +1,7 @@
 import React, { memo } from 'react'
-import { WILT } from './CropArt'
+
+/** How a ripe crop close to withering droops; FieldCrop's pictures droop the same way. */
+export const WILT = { transform: 'skewX(-9deg) scaleY(.92)', transformBox: 'fill-box', transformOrigin: '50% 100%', filter: 'saturate(.5) brightness(.95)' }
 
 // The two fruit trees as they stand on the lawn beside the field. One drawing per
 // tree in a 100 x 115 box, the trunk entering the ground at (50, 110): a bark

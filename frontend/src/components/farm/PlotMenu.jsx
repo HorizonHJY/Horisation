@@ -149,7 +149,7 @@ export default function PlotMenu({ plot, me, crops, now, busy, error, lastCrop, 
     className={`farm-menu-btn farm-menu-seed${guide === 'plant' && seed.slug === 'carrot' ? ' farm-menu-btn--guide' : ''}${lastCrop === seed.slug ? ' farm-menu-btn--last' : ''}`}
     aria-label={t('farm.menu.seedLabel', { crop: t(`farm.crop.${seed.slug}`), price: seedPrice(seed) })} aria-disabled={seed.disabled || undefined}
     onClick={() => pickSeed(seed)} onMouseEnter={() => setPeek(seed)} onMouseLeave={() => setPeek(null)} onFocus={() => setPeek(seed)} onBlur={() => setPeek(null)}>
-    <CropArt crop={seed.slug} size={30} ground={false} /><span className="farm-menu-price">{seed.free ? t('farm.menu.free') : seed.price}</span>
+    <CropArt crop={seed.slug} size={30} /><span className="farm-menu-price">{seed.free ? t('farm.menu.free') : seed.price}</span>
   </button>
 
   return <Modal onClose={busy ? () => {} : onClose} title={title} scrollable={false} className="farm-menu-dialog" backdropClassName="farm-menu-backdrop">

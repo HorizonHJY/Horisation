@@ -4406,6 +4406,7 @@ const zh = {
       "noRoom": "放不下：仓库还剩 {n} 格。",
       "skipped": "还有 {count} 块成熟的地没收。{reason}"
     },
+    "plantAll": { "done": "种了 {count} 块地：{crop} · {cost} 金币", "skipped": "还有 {count} 块空地没种，金币不够了。" },
     "stealAll": { "button": "一键偷菜", "done": "偷到 {n} 个：{crops}" },
     "helpAll": { "button": "一键帮忙施肥", "done": "给 {count} 块地施了肥，各快 {percent}%" },
     "news": { "steal": "{who}偷走 {count} 个作物", "help": "{who}帮你施肥 {count} 块", "many": "{n} 位好友" },

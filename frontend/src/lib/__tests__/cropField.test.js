@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cropField, FIELDS, RIDGE } from '../cropField.js'
+import { cropField, FIELDS } from '../cropField.js'
 import { fieldStage, SOWN_SHARE } from '../farm.js'
 
 const CROPS = 'carrot wheat soybean corn rapeseed sunflower cotton strawberry watermelon grape mango durian'.split(' ')
-const crests = [0, 1, 2, 3, 4].map(RIDGE).map(v => Math.round(v * 10) / 10)
+const rows = [10, 35, 48, 86] // where the ridges of the soil picture run
 
 test('every crop has a field, and nothing stands on a bare or freshly sown plot', () => {
   assert.deepEqual(Object.keys(FIELDS).sort(), [...CROPS].sort())
@@ -17,11 +17,11 @@ test('every crop has a field, and nothing stands on a bare or freshly sown plot'
   assert.deepEqual(cropField(null, 'seed'), [])
 })
 
-test('every plant stands on a ridge crest, inside the diamond, and they are drawn back to front', () => {
+test('every plant stands on a ridge, inside the diamond, and they are drawn back to front', () => {
   for (const crop of CROPS) for (const stage of ['sprout', 'growing', 'ripe']) {
     const plants = cropField(crop, stage)
     plants.forEach((plant, n) => {
-      assert.ok(crests.includes(plant.v), `${crop} ${stage}: v ${plant.v} is a crest`)
+      assert.ok(plant.tree || rows.includes(plant.v), `${crop} ${stage}: v ${plant.v} is a ridge`)
       assert.ok(plant.u >= 8 && plant.u <= 92, `${crop} ${stage}: u ${plant.u} is on the plot`)
       // Inside the diamond: |x - 50| + |y - 50| <= 50.
       assert.ok(Math.abs(plant.x - 50) + Math.abs(plant.y - 50) <= 50, `${crop} ${stage}: foot on the tile`)
@@ -36,8 +36,7 @@ test('seedlings are the same for every crop; grown crops differ', () => {
   assert.equal(new Set(seedlings).size, 1)
   assert.equal(cropField('carrot', 'sprout').length, 6)
   assert.equal(cropField('carrot', 'ripe').length, 9)
-  assert.deepEqual(cropField('mango', 'ripe').map(p => [p.x, p.y, p.tree]), [[48, 48, true]])
-  assert.ok(cropField('grape', 'ripe').every(p => p.along))
+  assert.deepEqual(cropField('mango', 'ripe').map(p => [p.x, p.y, p.tree]), [[50, 50, true]])
   assert.equal(cropField(null, 'withered').length, 6)
 })
 

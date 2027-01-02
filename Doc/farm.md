@@ -180,6 +180,7 @@ Identity comes exclusively from `request.current_user`, never the request body.
 | POST | `/api/farm/sell` | `{items:[{crop,quantity}]}` → updated Me + `sold:[{crop,quantity,unit_price,coins}],coins_gained` |
 | POST | `/api/farm/buy` | `{item_type:'plot'}` / `{item_type:'unlock',crop}` / `{item_type:'fertilizer',quantity?:1}` → updated Me plus `bought,cost` |
 | POST | `/api/farm/plant` | `{slot,crop}` → updated Me + `planted` |
+| POST | `/api/farm/plant_all` | No body → updated Me + `crop,planted:[slot],cost,skipped:[{slot,code}]`; the field crop sown last on every empty field plot; 400 `PLOT_NOT_EMPTY` when none is empty, 402 `INSUFFICIENT_COINS` when not one seed can be paid |
 | POST | `/api/farm/harvest` | `{slot}` → updated Me + `gained,crop,farm_xp_awarded,xp_delta` |
 | POST | `/api/farm/harvest_all` | No body → updated Me + `harvested:[{slot,crop,gained}],skipped:[{slot,code}],gained,farm_xp_awarded,xp_delta`; 400 `NOTHING_RIPE`, 409 `WAREHOUSE_FULL` when no plot fits |
 | POST | `/api/farm/steal` | `{owner,slot}` → `gained:1,crop,yield_left_hidden:true,steals_today,warehouse_count,farm_xp_awarded,xp_delta`; never the owner's yield |
@@ -446,14 +447,11 @@ Plan: [plan](plans/2026-12-24-farm-crops-in-soil.md). Frontend only; no API, tab
 - The planted mound and its crop "sticker" are gone. A plot's soil top is always the same ridged ground;
   what stands on it comes from `lib/cropField.js`: `cropField(crop, stage)` returns where each plant
   stands (on a ridge crest, inside the diamond, sorted back to front), its size, and whether it is a
-  trellis (`along`) or a tree. Numbers only, unit-tested (`cropField.test.js`).
-- `components/farm/FieldCrop.jsx` draws one upright sprite per plant with the shared `drawPlant`
-  (exported from `CropArt.jsx`, the same drawing the shop icon uses). Each sprite is drawn twice, a
-  shaded copy a little to the right under the lit one, so a plant has a dark side. Trees get extra
-  crown shading (`rich`), in the field only.
+  tree. Numbers only, unit-tested (`cropField.test.js`).
+- `components/farm/FieldCrop.jsx` puts one picture per plant on those points (see
+  [Pictures](#pictures-2027-01-02)).
 - `LandPlot.jsx` `Soil` draws a soft shadow and a tight contact shadow for each plant on the soil
-  itself, on the side away from the sun; `Hills` draws a small crescent of soil over each stem base
-  (plus two roots for a tree). Order in a plot: soil and shadows, plants, soil collars, glints, ring.
+  itself, on the side away from the sun. Order in a plot: soil, shadows, plants, glints, ring.
 - **First stage is the same for every crop.** `lib/farm.js` `fieldStage(plot, now)` adds `sown` for
   the first `SOWN_SHARE` (10%) of the growth time: six dark seeds in a patch of turned soil. After
   that every crop shows the same six seedlings until `growing`. `artStage` is unchanged (cards and
@@ -472,7 +470,7 @@ and re-measures on resize, scroll and when the tile or the scene changes size. T
 
 ### Scene
 
-- Phone tiles: `--tilt` .6 (was .78), with `--lean` carrying the same slope as an angle for trellises.
+- Phone tiles: `--tilt` .6 (was .78).
   At 390px a tile is 103×62 px.
 - Every plot not bought yet is drawn as wild ground (`MAX_PLOTS - owned`), not just the next one.
 - Scarecrow, hay bales, well and watering can are removed from `FarmScene.jsx`; the drawing is kept in
@@ -484,6 +482,30 @@ and re-measures on resize, scroll and when the tile or the scene changes size. T
 - Everything stops under `prefers-reduced-motion: reduce`, when the tab is hidden and when the scene
   is scrolled out of view, by the rules that were already there.
 - Not in this round: weather.
+
+## Pictures (2027-01-02)
+
+Soil, crops, their icons and the seed packets are WebP pictures in `frontend/src/assets/farm/`, not SVG.
+
+- `lib/farmArt.js` finds a picture by its name, so a new file is used as soon as it is in the folder:
+  `soil-<level>`, `sprout` and `withered` (shared by every crop), `<crop>-growing`, `<crop>-ripe`,
+  `icon-<crop>` (the produce), `seed-<crop>` (the packet in the shop and the plot menu).
+- A plant stands on a square canvas with its root at 50% / 83%; `cropField` sizes it, so a crop has the
+  same size on the page as the drawing it replaced.
+- `loadField` decodes what the plots show before the field appears (2.5 s at most on a slow network);
+  the ripe pictures follow in the background. All files are about 1 MB together, a field loads only its own.
+- Still drawn as SVG until a picture comes: mango and durian (`TreeArt`, their icons in `CropArt`), the
+  tree pits, wild land with its sign, and the seeds of a plot just sown (`Soil`).
+
+## Plant all (2027-01-02)
+
+A long press (450 ms, `lib/useHold.js`) on an empty field plot, or Shift+Enter on it, sows every empty
+field plot. `POST /plant_all` decides everything on the server: the crop is the field crop this farm
+bought seeds for last (carrot on a farm that never did), plots go in slot order through `farm_db._plant`,
+the same step as a single planting, inside one `BEGIN IMMEDIATE`. When the coins run out the rest stays
+empty and is reported in `skipped`; a repeated call finds no empty plot and pays nothing. Tree pits are
+left out. Moving the finger, a second finger or a scroll cancels the press, and a tap still opens the plot
+menu. Browser check: `FARM_ONLY=hold` in `farm-ui-check.mjs`; backend: `tests/test_farm_plant_all.py`.
 
 ## Soil levels (2026-12-29)
 
@@ -530,9 +552,8 @@ agreed by Horizon; plan:
 On the page: the plot menu shows the next level and its price under the tools;
 greyed with what is missing when it cannot be bought, gone at the last level. The
 first tap says price and effect, the second (after 0.5 s, within 8 s) pays. The land is
-the same drawing at every level: `LandPlot` multiplies its earth colours by
-`DEPTH`, so each level is a deeper brown, by day and by night, also on a
-friend's farm. Browser check: `FARM_ONLY=soil` in `farm-ui-check.mjs`.
+one picture per level (`soil-0` to `soil-3`), each a deeper brown, by day and by
+night, also on a friend's farm. Browser check: `FARM_ONLY=soil` in `farm-ui-check.mjs`.
 
 ## Harvest all, unlock guide and price history (2026-12-24, local / unreleased)
 
@@ -619,8 +640,7 @@ the button's `aria-label`. Hover or keyboard focus on a pointer device shows a
 tip with crop, stage, time to the next stage and time to ripe; a ripe plot
 shows its yield and the time left before it withers. Every plot not bought yet
 is drawn as a grassy patch (`WastePlot`; since 2026-12-24, before that only the next one); tapping it opens Shop on the plot
-item, and nothing is drawn once all `MAX_PLOTS` are owned. `CropArt.jsx` redraws all 12 crops per stage as SVG with shared
-parts, no bitmaps and no dependency. `/dev/farm-preview` (development builds
+item, and nothing is drawn once all `MAX_PLOTS` are owned. `/dev/farm-preview` (development builds
 only) shows every crop and stage at 96px and 40px.
 
 ### A friend's farm
@@ -717,9 +737,8 @@ focus back to the plot). Geometry is pure and unit-tested in
 - Field: an isometric grid. `PlotGrid` gives each tile its column and row for
   the 3-wide (phone) and 4-wide (from 1024px) layouts; CSS places it with
   `left`/`top` percentages. `--tilt` is tile height over width: .6 on a phone
-  (.78 until 2026-12-24), .5 on a desktop. `Soil` draws the bed as a flat square laid
-  down by one matrix, plus the two side faces; `Hills` puts a collar of earth over
-  each stem. A plot is its diamond: crops take no taps (until 2026-12-24 a tall
+  (.78 until 2026-12-24), .5 on a desktop. `Soil` is the picture of its level, diamond and
+  side faces in one. A plot is its diamond: crops take no taps (until 2026-12-24 a tall
   crop answered for its own plot). Every plot not bought yet is grass with
   a padlock sign.
 - Height: `useSceneRoom` in `FarmScene.jsx` measures every pixel of the page
