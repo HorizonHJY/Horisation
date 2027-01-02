@@ -1,4 +1,4 @@
-// A stone on a wooden board, and four other cues. The player is lib/sound.js.
+// A stone on a wooden board, four other cues and the music. The player is lib/sound.js.
 import { createSound } from './sound.js'
 
 export const SOUND_KEY = 'gomoku.sound.v1'
@@ -10,4 +10,6 @@ export const CUES = {
   win: [['triangle', 523, 523, 0, 0.18, 0.13], ['triangle', 659, 659, 0.13, 0.18, 0.13], ['triangle', 784, 784, 0.26, 0.18, 0.13], ['triangle', 1047, 1047, 0.39, 0.42, 0.14]],
   lose: [['sine', 392, 388, 0, 0.26, 0.13], ['sine', 311, 306, 0.22, 0.42, 0.12]],
 }
-export const createGomokuSound = AudioContextClass => createSound({ key: SOUND_KEY, cues: CUES, AudioContextClass })
+// 28 bars; at this gain the music sits about 12 dB under a stone.
+const MUSIC = { src: new URL('../assets/gomoku-bgm.mp3', import.meta.url).href, seconds: 84, gain: 0.16 }
+export const createGomokuSound = AudioContextClass => createSound({ key: SOUND_KEY, cues: CUES, music: MUSIC, AudioContextClass })

@@ -1,7 +1,9 @@
 import React, { useEffect, useReducer, useRef, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { useI18n } from '../../i18n'
-import { HEARTS, catsOn, isLost, isSolved, play, start } from '../../lib/catPuzzle'
+import { HEARTS, catsOn, changes, isLost, isSolved, keep, play, resume, solutions, start, wait } from '../../lib/catPuzzle'
+import Clock from '../gomoku/Clock'
+import SoundButton from '../SoundButton'
 import CatBoard, { CatHead, Cross, Picture } from './CatBoard'
 
 /* The three rules, drawn: one cat to a colour, nothing else in its row and
@@ -45,17 +47,28 @@ function Demo({ n, answer }) {
 
 /** One puzzle from the first mark to the last cat. Give it a `key`: another
  *  puzzle is another game. `onSolved(cats)` gets the column of the cat in each
- *  row. `next` takes the place of Restart once it is solved. */
-export default function Puzzle({ puzzle, head, onSolved, next, demo, children }) {
+ *  row. `next` takes the place of Restart once it is solved. `sound` is the page's player.
+ *  With `kept`, a storage key, trying out answers does not pay: after a wrong cat Restart
+ *  turns the board and soon makes you wait, and leaving the page brings back the same game. */
+export default function Puzzle({ puzzle, head, onSolved, next, demo, sound, kept }) {
   const { t } = useI18n()
-  const [game, act] = useReducer(play, puzzle, start)
-  const [touched, setTouched] = useState(false)
+  const [game, send] = useReducer(play, puzzle, () => kept ? resume(puzzle, kept) : start(puzzle))
+  const act = move => send({ ...move, time: Date.now() })
+  useEffect(() => { if (kept) keep(game, kept) }, [game, kept])
+  const [touched, setTouched] = useState(() => game.marks.some(Boolean))
   const solved = isSolved(game), lost = isLost(game), count = catsOn(game)
   const done = useRef(); done.current = onSolved
-  useEffect(() => { if (solved) done.current(game.answer) }, [solved]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (solved) done.current(solutions(puzzle, 1)[0]) }, [solved]) // eslint-disable-line react-hooks/exhaustive-deps
+  const heard = useRef(game)
+  useEffect(() => {
+    changes(heard.current, game).forEach((cue, i) => sound.play(cue, i * .03))
+    heard.current = game
+  }, [game, sound])
+  const unlock = () => sound.unlock()                           // a finger counts when it lifts, a mouse when it presses
 
   return (
-    <div className="cp-play" data-state={solved ? 'solved' : lost ? 'lost' : 'playing'}>
+    <div className="cp-play" data-state={solved ? 'solved' : lost ? 'lost' : 'playing'}
+         onPointerDownCapture={unlock} onPointerUpCapture={unlock} onKeyDownCapture={unlock}>
       <div className="cp-top">
         <div className="cp-head">
           {head}
@@ -79,12 +92,14 @@ export default function Puzzle({ puzzle, head, onSolved, next, demo, children })
       </div>
       <div className="cp-foot">
         {solved && next ? next : (
-          <button type="button" className={`btn ${lost ? 'btn-primary' : 'btn-outline-secondary'}`} onClick={() => act({ type: 'restart' })}>
-            <RotateCcw size={18} aria-hidden="true" />{t('games.catPuzzle.restart')}
-          </button>
+          <Clock ms={kept ? wait(game) : 0} at={game.missed} running={game.missed > 0} down now={Date.now}>{left => (
+            <button type="button" className={`btn ${lost ? 'btn-primary' : 'btn-outline-secondary'}`} disabled={left > 0} onClick={() => act({ type: 'restart', turn: !!kept })}>
+              <RotateCcw size={18} aria-hidden="true" />{t('games.catPuzzle.restart')}{left > 0 && <span className="tnum">{Math.ceil(left / 1000)}</span>}
+            </button>
+          )}</Clock>
         )}
+        <SoundButton sound={sound} cue="cat" className="btn btn-outline-secondary" />
       </div>
-      {children}
     </div>
   )
 }

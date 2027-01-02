@@ -576,6 +576,7 @@ def _migrate_columns():
         # Private remarks on a friend, one per side of the pair.
         "ALTER TABLE friendships ADD COLUMN remark_a VARCHAR(30)",
         "ALTER TABLE friendships ADD COLUMN remark_b VARCHAR(30)",
+        "ALTER TABLE chat_read ADD COLUMN cleared_at DATETIME",
     ]
     with Session() as s:
         for stmt in stmts:
@@ -2701,6 +2702,7 @@ class ChatRead(Base):
     username   = Column(String(100), nullable=False, index=True)
     room_key   = Column(String(201), nullable=False, index=True)
     read_at    = Column(DateTime,    nullable=False, default=lambda: datetime.utcnow())
+    cleared_at = Column(DateTime)  # this user no longer sees what was said up to here; the rows stay
 
 
 class InviteCode(Base):
@@ -3276,6 +3278,16 @@ def get_sent_requests(username: str) -> list:
         return [_req_to_dict(r) for r in rows]
 
 
+def identities(usernames) -> dict:
+    """{username: what others see of them}. Never the login in place of a blank name."""
+    if not usernames:
+        return {}
+    with Session() as s:
+        return {r.username: {'username': r.username, 'display_name': (r.display_name or '').strip() or 'Member',
+                             'avatar_url': r.avatar_url}
+                for r in s.query(User.username, User.display_name, User.avatar_url).filter(User.username.in_(usernames))}
+
+
 def get_friends(username: str) -> list:
     with Session() as s:
         rows = s.query(Friendship).filter(
@@ -3395,7 +3407,7 @@ def _fmt_ct(dt: datetime) -> str:
 
 def get_chat_history(a: str, b: str, limit: int = 50,
                      before_id: Optional[str] = None, hidden=None) -> dict:
-    """Return a page of messages between two users, oldest-first.
+    """Return a page of messages between two users as `a` sees them, oldest-first.
 
     The chat opens with the newest `limit` messages. Scrolling to the top
     passes the oldest id back as `before_id` to pull the previous page. The
@@ -3409,6 +3421,9 @@ def get_chat_history(a: str, b: str, limit: int = 50,
         q = s.query(PrivateChatMessage).filter_by(room_key=room_key)
         if hidden:
             q = q.filter(~PrivateChatMessage.id.in_(hidden))
+        cleared = s.query(func.max(ChatRead.cleared_at)).filter_by(username=a, room_key=room_key).scalar()
+        if cleared:
+            q = q.filter(PrivateChatMessage.created_at > cleared)
         if before_id:
             anchor = s.query(PrivateChatMessage.created_at, PrivateChatMessage.id)\
                        .filter_by(id=before_id).first()
@@ -3650,26 +3665,38 @@ def mark_chat_read(username: str, room_key: str) -> None:
         s.commit()
 
 
+def clear_chats(username: str, room_key: Optional[str] = None) -> None:
+    """Hide every message so far from this user, in one room or in all of theirs.
+
+    Only their own view changes: the other side keeps the chat, and the rows
+    stay for reports. The next message brings the room back.
+    """
+    with Session() as s:
+        now = datetime.utcnow()
+        for key in [room_key] if room_key else _dm_rooms(s, username):
+            row = s.query(ChatRead).filter_by(username=username, room_key=key).first()
+            if not row:
+                row = ChatRead(username=username, room_key=key)
+                s.add(row)
+            row.read_at = row.cleared_at = now
+        s.commit()
+
+
+def _dm_rooms(s, username: str) -> list:
+    """The key of every private room this user is in."""
+    keys = s.query(PrivateChatMessage.room_key).filter(or_(
+        PrivateChatMessage.room_key.startswith(f'{username}:', autoescape=True),
+        PrivateChatMessage.room_key.endswith(f':{username}', autoescape=True),
+    )).distinct()
+    return [key for key, in keys]
+
+
 def get_unread_counts(username: str, hidden=None) -> dict:
     """Return {other_username: unread_count} for ALL DM rooms (friends and non-friends)."""
-    from sqlalchemy import or_
     with Session() as s:
-        # Find every room_key this user participates in
-        room_keys = [
-            row[0] for row in
-            s.query(PrivateChatMessage.room_key).filter(
-                or_(
-                    PrivateChatMessage.room_key.like(f'{username}:%'),
-                    PrivateChatMessage.room_key.like(f'%:{username}'),
-                )
-            ).distinct().all()
-        ]
         result = {}
-        for room_key in room_keys:
-            parts = room_key.split(':', 1)
-            if len(parts) != 2:
-                continue
-            user_a, user_b = parts
+        for room_key in _dm_rooms(s, username):
+            user_a, user_b = room_key.split(':', 1)
             other     = user_b if user_a == username else user_a
             read_row  = s.query(ChatRead).filter_by(username=username, room_key=room_key).first()
             last_read = read_row.read_at if read_row else datetime(1970, 1, 1)
@@ -3695,25 +3722,15 @@ def get_conversations(username: str, hidden=None) -> list:
     Market's Reach Out has a room here like anyone else; before 2026-09-21
     such a message raised the badge but had no row anywhere to open it from.
     """
-    from sqlalchemy import or_
     with Session() as s:
-        room_keys = [
-            row[0] for row in
-            s.query(PrivateChatMessage.room_key).filter(
-                or_(
-                    PrivateChatMessage.room_key.like(f'{username}:%'),
-                    PrivateChatMessage.room_key.like(f'%:{username}'),
-                )
-            ).distinct().all()
-        ]
         out = []
-        for room_key in room_keys:
-            parts = room_key.split(':', 1)
-            if len(parts) != 2:
-                continue
-            user_a, user_b = parts
+        for room_key in _dm_rooms(s, username):
+            user_a, user_b = room_key.split(':', 1)
             other = user_b if user_a == username else user_a
+            read_row  = s.query(ChatRead).filter_by(username=username, room_key=room_key).first()
             messages = s.query(PrivateChatMessage).filter_by(room_key=room_key)
+            if read_row and read_row.cleared_at:
+                messages = messages.filter(PrivateChatMessage.created_at > read_row.cleared_at)
             visible = messages.filter(PrivateChatMessage.deleted_at.is_(None))
             if hidden:
                 visible = visible.filter(~PrivateChatMessage.id.in_(hidden))
@@ -3724,7 +3741,6 @@ def get_conversations(username: str, hidden=None) -> list:
                 last = messages.order_by(PrivateChatMessage.created_at.desc()).first()
             if last is None:
                 continue
-            read_row  = s.query(ChatRead).filter_by(username=username, room_key=room_key).first()
             last_read = read_row.read_at if read_row else datetime(1970, 1, 1)
             unread = visible.filter(PrivateChatMessage.sender == other,
                                     PrivateChatMessage.created_at > last_read).count()
@@ -4505,6 +4521,7 @@ def get_pending_deals_for(username: str) -> list[dict]:
                 'my_role':       'seller' if d.seller == username else 'buyer',
                 'listing_title': listing.title if listing else None,
                 'listing_price': listing.price if listing else None,
+                'thumb':         listing.images[0].r2_url if listing and listing.images else None,
             })
         return out
 

@@ -849,16 +849,6 @@ def _require_visible(viewer, owner):
         raise FarmError('FARM_NOT_VISIBLE', 'Farm not found.', 404)
 
 
-def _identities(usernames):
-    if not usernames:
-        return {}
-    with market_db.Session() as s:
-        return {r.username: {'username': r.username, 'display_name': (r.display_name or '').strip() or 'Member',
-                             'avatar_url': r.avatar_url}
-                for r in s.execute(select(market_db.User.username, market_db.User.display_name,
-                                          market_db.User.avatar_url).where(market_db.User.username.in_(usernames)))}
-
-
 def _steals_today(s, thief, day):
     return s.scalar(select(func.count()).select_from(FarmSteal).where(
         FarmSteal.thief == thief, FarmSteal.day == day))
@@ -987,7 +977,7 @@ def list_log(owner, limit=50):
             .order_by(FarmLog.created_at.desc(), FarmLog.id.desc()).limit(limit)))
         events = [{key: getattr(r, key) for key in ('id', 'actor', 'kind', 'slot', 'crop', 'amount')}
                   | {'created_at': _iso(r.created_at)} for r in rows]
-    identities = _identities({r['actor'] for r in events})
+    identities = market_db.identities({r['actor'] for r in events})
     for row in events:
         row['actor_display'] = identities.get(row['actor'], {}).get('display_name', 'Member')
     return {'events': events}
@@ -1006,7 +996,7 @@ def _open_to_theft(row, now, taken):
 
 def friend_farm(viewer, owner):
     _require_visible(viewer, owner)
-    identity = _identities([owner]).get(owner, {'username': owner, 'display_name': 'Member'})
+    identity = market_db.identities([owner]).get(owner, {'username': owner, 'display_name': 'Member'})
     day = today_key()
     with _write_session() as s:
         now = _utcnow()
@@ -1031,7 +1021,7 @@ def friend_farm(viewer, owner):
 def friends_overview(viewer):
     """`steal_count`: plots the viewer can take from. Their own limits (day, warehouse) show on the farm itself."""
     names = moderation_db.visitable_friends(viewer)
-    identities = _identities(names)
+    identities = market_db.identities(names)
     with Session() as s:
         now = _utcnow()
         taken = set(s.execute(select(FarmSteal.owner, FarmSteal.slot, FarmSteal.crop_seq).where(

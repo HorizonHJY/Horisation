@@ -424,7 +424,7 @@ sign-up). `GK_PART=timeout` checks the loss after a drop; start that server with
 ## Cats in Place (`cat-puzzle-check.mjs`)
 
 Plays the puzzle with a mocked API at 390 and 1440, light and dark: taps, double
-taps, a swipe, hearts, a cleared level, the daily clock with a failed save, both
+taps, a swipe, hearts, a cleared level, the wait after twenty, the daily clock with a failed save, both
 leaderboards, the keyboard. CI runs it in Chromium and WebKit on every pull request
 that touches the game (`cat-puzzle-check.yml`) and keeps the stills and recordings
 as artifacts.
@@ -466,7 +466,8 @@ recording of one phone are kept for 14 days.
 
 # Chat actions check
 
-Groups and private chats in two sections, quotes, reactions, recall and the
+Groups, private chats and friends in three sections that fold, clearing a private
+chat (swipe, hover button, menu, all at once), quotes, reactions, recall and the
 long press. Two API-shaped chats and two groups come from `chat-fixtures.mjs`.
 
 ```sh
@@ -488,6 +489,10 @@ because Playwright drives only taps there.
 that touches `frontend/`, and keeps the screenshots for 14 days. The iOS app shows
 the live site, so this is what keeps a web change from breaking the chat there.
 It does not replace a look on a real iPhone.
+
+`market-review-check.mjs` runs there too, with the same mocks: on Market, My
+Listings, the review form opens right after a sale, and a skipped one waits under
+the to-review chip until it is written.
 
 # The cat in the shell (`pet-companion-check.mjs`)
 

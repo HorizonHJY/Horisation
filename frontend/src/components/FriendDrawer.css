@@ -1,5 +1,5 @@
 /* The button: a tab on the right edge of the scene. The class is doubled to win over a page's own button style (.farm-ui button). */
-.friend-drawer-tab.friend-drawer-tab { position: absolute; right: -1px; bottom: 32px; z-index: 3; display: grid; justify-items: center; align-content: center; gap: 4px; width: 48px; min-height: 72px; padding: 8px 4px; border: 1px solid var(--border-medium); border-right: 0; border-radius: 16px 0 0 16px; background: var(--bg-surface); box-shadow: -2px 4px 16px rgba(26, 26, 26, .18); color: var(--accent-text); font-size: .75rem; font-weight: 600; line-height: 1.2; touch-action: manipulation; }
+.friend-drawer-tab.friend-drawer-tab { position: absolute; right: -1px; bottom: 32px; z-index: 3; display: grid; justify-items: center; align-content: center; gap: 4px; min-width: 48px; min-height: 72px; padding: 8px; border: 1px solid var(--border-medium); border-right: 0; border-radius: 16px 0 0 16px; background: var(--bg-surface); box-shadow: -2px 4px 16px rgba(26, 26, 26, .18); color: var(--accent-text); font-size: .75rem; font-weight: 600; line-height: 1.2; touch-action: manipulation; }
 .friend-drawer-tab.friend-drawer-tab:hover:not(:disabled) { background: var(--bg-subtle); }
 .friend-drawer-tab.friend-drawer-tab:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; }
 

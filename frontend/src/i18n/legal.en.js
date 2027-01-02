@@ -91,10 +91,10 @@ export default {
         'The operator and admins can access stored data to run the site, and read private messages only when someone reports a problem to us or when safety or the law requires it.',
       ] },
       { h: '5. Cookies', body: [
-        'Arch Bay itself uses two: one keeps you signed in, one remembers your language. Other preferences, such as appearance, and the listings you skipped or saved in Today\'s picks that day, are kept in your browser; when you are signed in, your language, appearance and temperature unit are also saved to your account, so they match on every device. There are no tracking cookies.',
+        'Arch Bay itself uses two: one keeps you signed in, one remembers your language. Other preferences, such as appearance, the listings you skipped or saved in Today\'s picks that day, and the level you are playing in Cats in Place, are kept in your browser; when you are signed in, your language, appearance and temperature unit are also saved to your account, so they match on every device. There are no tracking cookies.',
       ] },
       { h: '6. Deleting things and closing your account', body: [
-        'You can delete most of what you post, and photos of listings and housing posts go with them. Deleting a comment in Places also deletes its score and the likes and dislikes it got. You cannot delete tarot readings, reviews and votes yourself yet; write to us and we will handle it. Messages you recall in private and group chats, and BaZi readings, compatibility readings and profile wall posts you delete, are only no longer shown; the record stays on the server.',
+        'You can delete most of what you post, and photos of listings and housing posts go with them. Deleting a comment in Places also deletes its score and the likes and dislikes it got. You cannot delete tarot readings, reviews and votes yourself yet; write to us and we will handle it. Messages you recall in private and group chats, and BaZi readings, compatibility readings and profile wall posts you delete, are only no longer shown; the record stays on the server. Clearing a private chat hides it on your side only: the other person still has it, and it stays on the server.',
         'To close your account, write to us with your username. We confirm that it is you and then close it.',
         [
           'The account itself is removed: username, password, profile, contact details, your Gomoku points, your Cats in Place records, your saved listings and your likes and dislikes in Places.',

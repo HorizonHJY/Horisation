@@ -429,6 +429,23 @@ def mark_read(username):
     return jsonify({'ok': True})
 
 
+@friends_bp.route('/<username>/history', methods=['DELETE'])
+@login_required
+def clear_history(username):
+    """Empty this chat on my side only; the other person keeps it."""
+    me = request.current_user['username']
+    market_db.clear_chats(me, ':'.join(sorted([me, username])))
+    return jsonify({'ok': True})
+
+
+@friends_bp.route('/conversations', methods=['DELETE'])
+@login_required
+def clear_conversations():
+    """The same for every private chat I have."""
+    market_db.clear_chats(request.current_user['username'])
+    return jsonify({'ok': True})
+
+
 @friends_bp.route('/contact/shared', methods=['GET'])
 @login_required
 def get_contact_shared():

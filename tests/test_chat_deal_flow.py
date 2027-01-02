@@ -57,6 +57,16 @@ class ChatDealFlowTest(_RouteCase):
         self.assertEqual([self.pending(u) for u in ('seller', 'buyer', 'other')], [[self.lid], [self.lid], []])
         self.assertEqual([u for u, _ in self.rec.pushes], ['buyer'])
 
+    def test_a_deal_to_review_carries_the_first_photo(self):
+        self.sell()
+        thumb = lambda: self.post('deals/pending', method='get').get_json()['deals'][0]['thumb']
+        self.assertIsNone(thumb())
+        with db.Session() as s:
+            s.add_all([db.ListingImage(listing_id=self.lid, r2_key=k, r2_url=f'https://img.test/{k}', display_order=i)
+                       for i, k in ((1, 'back'), (0, 'front'))])
+            s.commit()
+        self.assertEqual(thumb(), 'https://img.test/front')
+
     def test_a_repeated_tap_changes_nothing(self):
         self.sell()
         emits = len(self.rec.emits)

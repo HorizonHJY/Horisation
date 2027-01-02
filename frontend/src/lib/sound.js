@@ -1,8 +1,11 @@
+import { createBgm } from './bgm.js'
+
 // Short synthesized cues: Web Audio only, no audio files. A page describes its
 // cues and gets a player; the on / off choice is remembered under `key`.
 // Nothing is created until a user gesture calls unlock().
 //
 // A cue is a list of [type, startHz, endHz, offsetSeconds, durationSeconds, gain].
+// `music` ({ src, seconds, gain }, see bgm.js) loops under them, from the first tap until mute or close().
 
 export const cueSeconds = cue => Math.max(0, ...(cue || []).map(([, , , at, length]) => at + length))
 
@@ -13,11 +16,12 @@ export function saveOn(key, on) {
   try { localStorage.setItem(key, on ? 'on' : 'off') } catch { /* Session-only preference. */ }
 }
 
-export function createSound({ key, cues, AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext }) {
-  let context = null, on = loadOn(key)
+export function createSound({ key, cues, music, AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext }) {
+  let context = null, on = loadOn(key), held = null
+  const bgm = music && createBgm(music, AudioContextClass)
   return {
     get on() { return on },
-    setOn(value) { on = !!value; saveOn(key, on) },
+    setOn(value) { on = !!value; saveOn(key, on); if (!on) bgm?.stop() },
     /** Call synchronously inside a click handler; browsers refuse audio otherwise. */
     unlock() {
       if (!on || !AudioContextClass) return
@@ -26,12 +30,19 @@ export function createSound({ key, cues, AudioContextClass = globalThis.AudioCon
         // 'suspended' before the first gesture, 'interrupted' on iOS after a call or a lock.
         if (context.state !== 'running' && context.state !== 'closed') context.resume()?.catch?.(() => {})
       } catch { context = null }
+      try { bgm?.play() } catch { /* the cues go on without music */ }
     },
-    play(name) {
+    /** `wait` seconds from now. */
+    play(name, wait = 0) {
       const cue = cues[name]
-      if (!on || !context || !cue || context.state !== 'running') return false
+      if (!on || !context || !cue) return false
       try {
-        const start = context.currentTime + 0.01
+        if (context.state !== 'running') {         // the tap that unlocks is heard as well, as soon as it may; of several only the last
+          const asked = held = { at: Date.now() }
+          context.resume()?.then?.(() => held === asked && context?.state === 'running' && Date.now() - asked.at < 300 && this.play(name)).catch(() => {})
+          return false
+        }
+        const start = context.currentTime + 0.01 + wait
         for (const [type, from, to, at, length, gain] of cue) {
           const oscillator = context.createOscillator(), envelope = context.createGain()
           oscillator.type = type
@@ -47,6 +58,6 @@ export function createSound({ key, cues, AudioContextClass = globalThis.AudioCon
         return true
       } catch { return false }
     },
-    close() { try { context?.close() } catch { /* already closed */ } context = null },
+    close() { try { context?.close() } catch { /* already closed */ } context = null; bgm?.close() },
   }
 }
