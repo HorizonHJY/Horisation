@@ -413,17 +413,22 @@ export default function BillSplit() {
 
   // Auto-load if URL contains ?join=CODE
   useEffect(() => {
-    const code = new URLSearchParams(window.location.search).get('join')
+    const query = new URLSearchParams(window.location.search)
+    const code = query.get('join')
     if (code) {
       const upper = code.toUpperCase()
-      window.history.replaceState({}, '', window.location.pathname)
+      // Kept in the address: Back and a reload come back to this bill, without joining again.
+      window.history.replaceState({}, '', `${window.location.pathname}?join=${upper}&open=1`)
       // Opening a share link joins the bill, so it also lands in my own list.
-      api.post(`/api/bill/bills/${upper}/join`, {}).then(d => {
+      // From an invite card (`split`) I am also one of the people it is split between.
+      const answer = query.has('open') ? api.get(`/api/bill/bills/${upper}`)
+        : api.post(`/api/bill/bills/${upper}/join`, { split: query.has('split') })
+      answer.then(d => {
         setOpening(false)
         if (d.ok) {
           setSelected(d.bill.id); setBill(d.bill); setTab('expenses')
           loadMyBills()
-          showToast(t('bill.list.joined'), 'success')
+          if (!query.has('open')) showToast(t('bill.list.joined'), 'success')
         } else {
           showToast(t('bill.list.notFoundLink'), 'danger')
         }

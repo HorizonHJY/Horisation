@@ -4,52 +4,12 @@
 // app) and four test accounts on it, in this order: the host, two friends of
 // the host, and someone the host is not friends with.
 //
-//   TEST_URL            the instance, e.g. http://127.0.0.1:5411
-//   RI_ACCOUNTS         JSON file {"username": "password", ...}
-//   RI_WIDTH, RI_LANG, RI_THEME   390 | 1440, zh | en, light | dark
-//   SHOT_DIR            where images go (default: the OS temp directory)
-//   PLAYWRIGHT_MODULE, CHROME_PATH   as in tests/README.md
+// Its settings are in invite-live-lib.mjs.
 import assert from 'node:assert/strict'
-import fs from 'node:fs/promises'
-import os from 'node:os'
-import path from 'node:path'
-import { launchBrowser, loadPlaywright, sleep } from './smoke-lib.mjs'
+import { accounts, base, browser, lang, ok, open, problems, shot, wide } from './invite-live-lib.mjs'
+import { sleep } from './smoke-lib.mjs'
 
-const base = (process.env.TEST_URL || '').replace(/\/$/, '')
-if (!/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(base)) throw new Error('TEST_URL must be a local instance')
-const accounts = Object.entries(JSON.parse(await fs.readFile(process.env.RI_ACCOUNTS, 'utf8')))
 assert.ok(accounts.length >= 4, 'need four accounts')
-const width = Number(process.env.RI_WIDTH || 390), phone = width < 768
-const lang = process.env.RI_LANG === 'en' ? 'en' : 'zh', theme = process.env.RI_THEME === 'dark' ? 'dark' : 'light'
-const out = process.env.SHOT_DIR || path.join(os.tmpdir(), 'room-invite-shots')
-await fs.mkdir(out, { recursive: true })
-const { chromium } = await loadPlaywright()
-const browser = await launchBrowser(chromium)
-const problems = []
-const ok = label => console.log('  ok', label)
-
-async function open([username, password]) {
-  const context = await browser.newContext({ viewport: { width, height: phone ? 844 : 900 }, deviceScaleFactor: 2, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' })
-  await context.addInitScript(([l, th]) => {
-    if (!location.href.startsWith('http')) return
-    localStorage.setItem('archbay.lang', l); localStorage.setItem('archbay.theme', th)
-    localStorage.setItem('archbay.push_prompt.snoozed_until', String(Date.now() + 864e5))
-  }, [lang, theme])
-  const login = await context.request.post(`${base}/api/auth/login`, { data: { username, password } })
-  assert.equal(login.status(), 200, `login ${username}`)
-  await context.request.put(`${base}/api/auth/accept-terms`)
-  await context.request.patch(`${base}/api/auth/me/settings`, { data: { lang, theme } })
-  const page = await context.newPage()
-  page.on('pageerror', e => problems.push(`${username}: ${e.message}`))
-  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|WebSocket/.test(m.text())) problems.push(`${username}: ${m.text().slice(0, 200)}`) })
-  const call = async (method, url, data) => {
-    const r = await context.request.fetch(base + url, { method, data })
-    return { status: r.status(), ...(await r.json().catch(() => ({}))) }
-  }
-  return { username, page, call }
-}
-const shot = async (p, name) => { await sleep(350); await p.page.screenshot({ path: path.join(out, `${width}-${lang}-${theme}-${name}.png`) }) }
-const wide = async (p, where) => assert.ok(await p.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${where}: the page scrolls sideways`)
 const chat = async (p, who) => { await p.page.goto(`${base}/friends?with=${who.username}`); await p.page.locator('.invite-card').last().waitFor() }
 const lastCard = p => p.page.locator('.invite-card').last()
 const acts = { zh: { join: '加入', back: '回到房间', watch: '观战', full: '人满了', started: '已开局', gone: '已失效' },

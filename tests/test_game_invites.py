@@ -15,7 +15,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from Backend.Controller import (auth_controller, ck_db, ct_db, friends_socket, game_invite_controller as ctl,   # noqa: E402
+from Backend.Controller import (auth_controller, chat_invites, ck_db, ct_db, friends_socket, game_invite_controller as ctl,   # noqa: E402
                                 gomoku_db, market_db, moderation_db, uc_controller, uc_db)
 
 ROOMS = {
@@ -105,11 +105,11 @@ def test_tapping_again_sends_nothing_more(site, game, monkeypatch):
     other = create('ann')
     send(ann, game, other, 'bob')
     assert len(cards()) == 2                                   # another room is another invite
-    monkeypatch.setattr(ctl, 'RESEND_AFTER', timedelta(0))
+    monkeypatch.setattr(chat_invites, 'RESEND_AFTER', timedelta(0))
     send(ann, game, other, 'bob')
     assert len(cards()) == 3                                   # and so is a later one
-    monkeypatch.setattr(ctl, 'RESEND_AFTER', timedelta(minutes=10))
-    monkeypatch.setattr(ctl, 'MAX_LATELY', 3)
+    monkeypatch.setattr(chat_invites, 'RESEND_AFTER', timedelta(minutes=10))
+    monkeypatch.setattr(chat_invites, 'MAX_LATELY', 3)
     send(ann, game, create('ann'), 'bob')
     assert len(cards()) == 3                                   # many rooms in a row are not many cards
 

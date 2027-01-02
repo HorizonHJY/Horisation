@@ -5,6 +5,7 @@ import { useI18n } from '../i18n'
 import { memberRows, isInUse } from '../lib/billMembers'
 import { isImeEnter } from '../lib/enterSubmit'
 import BillMembersTable from './BillMembersTable'
+import InviteFriends from './InviteFriends'
 
 /* Who is on a bill. Shared by Bill Split and the travel planner, whose trips
    each have a bill: same table, same routes, same rules. */
@@ -229,6 +230,10 @@ export default function BillMembersPanel({ bill, onRefresh, showToast }) {
         <h6 className="bill-members__heading">
           {t('bill.members.heading', { n: rows.length })}
         </h6>
+        {!closed && rows.some(r => r.username === user?.username) && (
+          <InviteFriends className="btn btn-outline-primary" url={`/api/bill/bills/${bill.id}/invites`}
+            people={rows.filter(r => r.kind === 'account').map(r => r.username)} />
+        )}
       </div>
       {closed ? (
         <div className="alert alert-secondary py-2 small mb-3">{t('bill.members.closedNotice')}</div>
