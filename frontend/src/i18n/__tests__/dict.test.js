@@ -314,7 +314,7 @@ test('Market browse/card/detail/seller surfaces contain no bare English UI copy'
     ['function PriceDisplay(', '// ── Delivery badge'],
     ['function ListingCard(', '// ── Buyer Picker Modal'],
     ['function OnboardingModal(', 'export default function Market()'],
-    ['<h1 className="page-title', '{/* ── Seller review prompt'],
+    ['<h1 className="page-title', '{/* ── My Listings: what to show'],
     [') : displayList.length === 0 ? (', "{tab === 'create' && ("],
   ]
   const problems = []
@@ -342,7 +342,7 @@ test('Market publish/edit/mine/bulk/review surfaces contain no bare English UI c
     ['// ── Images ──', '// ── Filters ──'],
     ['{editListing && (', '{showExport && ('],
     ['{soldPicker && (', '<h1 className="page-title'],
-    ['{/* ── Seller review prompt', ') : displayList.length === 0 ? ('],
+    ['{/* ── My Listings: what to show', ') : displayList.length === 0 ? ('],
     ["{tab === 'create' && (", '\n}\n'],
   ]
   const problems = []

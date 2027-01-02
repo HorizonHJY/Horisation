@@ -53,6 +53,9 @@ jobs:
       - name: Reserve, sold, undo, review (Chromium, then WebKit)
         if: ${{ !cancelled() }}
         run: node tests/chat-deal-check.mjs && BROWSER=webkit node tests/chat-deal-check.mjs
+      - name: My Listings, review after a sale and the to-review list (Chromium, then WebKit)
+        if: ${{ !cancelled() }}
+        run: node tests/market-review-check.mjs && BROWSER=webkit node tests/market-review-check.mjs
       - name: New-message pill
         if: ${{ !cancelled() }}
         run: node tests/chat-new-pill-check.mjs
