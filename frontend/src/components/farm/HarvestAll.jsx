@@ -21,8 +21,13 @@ function BatchBar({ buttons, busy, result, lines, full, onSell }) {
     target?.focus({ preventScroll: true })
   }, [busy, buttons, result])
 
-  // On a short screen the bar can end below the fold; looked at again once the farm has been read and the page has settled.
-  useLayoutEffect(() => { if (result) status.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' }) }, [result, busy])
+  // On a short screen the answer can land below the fold or behind the dock. Chromium's scrollIntoView ignores
+  // scroll-margin for what is already in the window, so the distance is taken here; once more when the farm has been read.
+  useLayoutEffect(() => {
+    if (!result) return
+    const el = status.current, hidden = el.getBoundingClientRect().bottom + parseFloat(getComputedStyle(el).scrollMarginBottom) - innerHeight
+    if (hidden > 0) window.scrollBy({ top: hidden, behavior: 'instant' })
+  }, [result, busy])
 
   return <div className="farm-harvest-all">
     {buttons.length > 0 && <div className="farm-bar-buttons">{buttons.map(({ name, label, icon: Icon = Hand, disabled, note, onRun }) =>
