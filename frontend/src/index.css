@@ -3230,6 +3230,9 @@ button.fr-chip:hover { filter: brightness(.96); }
 .fr-draft__reply { flex: 1; min-width: 0; padding: 8px 12px; font-size: .8rem; color: var(--text-muted); }
 .fr-draft__reply > b { display: block; font-weight: 600; color: var(--text-primary); }
 .fr-draft__reply > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The height is fixed, so the chat moves once and not again when the picture has loaded. */
+.fr-draft--picture { align-self: flex-start; height: 96px; max-width: calc(100% - 32px); }
+.fr-draft--picture > img { min-width: 0; padding: 8px; object-fit: contain; }
 .fr-draft__img {
   width: 44px; height: 44px; flex: 0 0 auto;
   border-radius: 6px; object-fit: cover;

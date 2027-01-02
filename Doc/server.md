@@ -203,7 +203,12 @@ to the box) reported the origin certificate valid until **2027-03-09** with
 or the timer is not enabled, so its run log is the place to read the current expiry;
 this file does not track the date any more.
 
-## R2 bucket CORS — no longer needed by "Export as image" (kept for history)
+## R2 bucket CORS — needed by "Copy image" in a chat
+
+Since 2027-01-02 the chat's Copy image draws the picture on a canvas in the
+browser (`frontend/src/lib/clipboardPicture.js`, `…?copy=1`), so the policy
+below has to stay on the bucket. Without it the row answers "Could not copy".
+The Market export, which it was first added for, no longer uses it:
 
 Since 2026-12-07 the Market share card is drawn on the server
 (`GET /api/market/export-card.png`, `Backend/Service/export_card.py`, Pillow):
@@ -218,7 +223,7 @@ Before that, the export rendered listings to a canvas with html2canvas
 server to send `Access-Control-Allow-Origin`; a plain `<img>` does not, which is
 why the Market page showed photos while the export showed grey boxes
 (2026-09-20). The R2 public bucket (`pub-a99b72ec….r2.dev`) ships with **no**
-CORS policy; the one below was added then and is harmless to keep.
+CORS policy; the one below was added then.
 
 Set in Cloudflare → R2 → bucket → Settings → CORS Policy:
 

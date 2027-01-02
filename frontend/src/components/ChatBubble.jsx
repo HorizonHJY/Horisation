@@ -4,6 +4,7 @@ import { useI18n } from '../i18n'
 import REACTIONS from '../lib/reactions.json'
 import MORE_REACTIONS from '../lib/moreReactions.json'
 import { nameStickers, typeStickers } from '../lib/stickers'
+import { copyPicture } from '../lib/clipboardPicture'
 
 /* A message in a chat with a friend or a group: the bubble, the message it
    answers, its reactions, and the menu that a long press opens. */
@@ -169,14 +170,14 @@ function MessageMenu({ bubble, isMe, takeFocus, mine, onReact, actions, onClose 
     </div>, document.body)
 }
 
-/** The rows every message has. `text` is null for one with nothing to copy; `onRecall` only for your own. */
-export function messageActions(t, { text, onReply, onRecall, notify }) {
+/** The rows every message has. `text` is null for one with no words to copy, `image` is a picture's address; `onRecall` only for your own. */
+export function messageActions(t, { text, image, onReply, onRecall, notify }) {
   const copy = () => Promise.resolve()
-    .then(() => navigator.clipboard.writeText(nameStickers(t, typeStickers(text))))
+    .then(() => image ? copyPicture(image) : navigator.clipboard.writeText(nameStickers(t, typeStickers(text))))
     .then(() => notify(t('friends.msg.copied')), () => notify(t('friends.msg.copyFailed'), 'danger'))
   return [
     { icon: 'fa-reply', label: t('friends.msg.reply'), onClick: onReply },
-    text != null && { icon: 'fa-copy', label: t('friends.msg.copy'), onClick: copy },
+    (image || text != null) && { icon: 'fa-copy', label: t(image ? 'friends.msg.copyImage' : 'friends.msg.copy'), onClick: copy },
     onRecall && { icon: 'fa-rotate-left', label: t('friends.msg.recall'), danger: true, onClick: onRecall },
   ].filter(Boolean)
 }
@@ -186,9 +187,8 @@ export function RecalledLine({ children }) {
   return <p className="fr-recalled">{children}</p>
 }
 
-/** Over the composer while a reply is being written. Escape or ✕ makes it an ordinary message again. */
-export function ReplyBar({ name, text, onCancel }) {
-  const { t } = useI18n()
+/** Over the composer: what goes with the next message. Escape or ✕ takes it off. */
+function DraftBar({ label, cancelLabel, onCancel, className = '', children }) {
   const cancel = useRef(onCancel)
   cancel.current = onCancel
   useEffect(() => {
@@ -197,16 +197,40 @@ export function ReplyBar({ name, text, onCancel }) {
     return () => document.removeEventListener('keydown', onKey)
   }, [])
   return (
-    <div className="fr-draft" role="group" aria-label={t('friends.msg.replyTo', { name })}>
-      <div className="fr-draft__reply">
-        <b>{t('friends.msg.replyTo', { name })}</b>
-        <span>{text}</span>
-      </div>
+    <div className={`fr-draft ${className}`} role="group" aria-label={label}>
+      {children}
       <button type="button" className="fr-draft__close" onMouseDown={e => e.preventDefault()} onClick={onCancel}
-              aria-label={t('friends.msg.cancelReply')}>
+              aria-label={cancelLabel}>
         <i className="fas fa-times" aria-hidden="true" />
       </button>
     </div>
+  )
+}
+
+/** While a reply is being written. */
+export function ReplyBar({ name, text, onCancel }) {
+  const { t } = useI18n()
+  const label = t('friends.msg.replyTo', { name })
+  return (
+    <DraftBar label={label} cancelLabel={t('friends.msg.cancelReply')} onCancel={onCancel}>
+      <div className="fr-draft__reply"><b>{label}</b><span>{text}</span></div>
+    </DraftBar>
+  )
+}
+
+/** A pasted picture (a File), to look at before it is sent. */
+export function PictureBar({ file, onCancel }) {
+  const { t } = useI18n()
+  const [src, setSrc] = useState(null)
+  useEffect(() => {
+    const url = URL.createObjectURL(file)
+    setSrc(url)
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+  return (
+    <DraftBar className="fr-draft--picture" label={t('friends.msg.picture')} cancelLabel={t('friends.msg.removePicture')} onCancel={onCancel}>
+      {src && <img src={src} alt="" />}
+    </DraftBar>
   )
 }
 
