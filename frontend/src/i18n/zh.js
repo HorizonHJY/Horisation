@@ -762,6 +762,9 @@ const zh = {
       "youBought": "你买下了",
       "youSold": "你卖出了",
       "saleUndone": "成交已撤销",
+      "youReviewed": "你已评价对方",
+      "reviewedYou": "对方已评价你",
+      "bothReviewed": "双方都已评价",
       "reservedForYou": "为你预留",
       "youReservedFor": "你为 @{name} 预留了这件",
       "youReserved": "你已为买家预留这件",
@@ -853,6 +856,7 @@ const zh = {
     "preview": {
       "sold": "🤝 已成交：{title}",
       "saleUndone": "已撤销成交：{title}",
+      "reviewed": "⭐ 已评价：{title}",
       "reserved": "🔒 已预留：{title}",
       "meetup": "📅 见面：{time}",
       "addressCard": "📍 地址卡片",
