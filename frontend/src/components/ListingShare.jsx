@@ -25,10 +25,14 @@ export function ListingCard({ data }) {
                 art={thumb && thumb !== broken
                   ? <img className={`is-square${off ? ' is-off' : ''}`} src={thumb} alt="" onError={() => setBroken(thumb)} />
                   : <span className={`invite-card__icon${off ? ' is-off' : ''}`}><Tag size={22} strokeWidth={1.75} aria-hidden="true" /></span>}
-                title={title} sub={<span className="tnum">{fmt.money(price)}</span>}
-                act={status !== 'active' && (
-                  <span className={`fr-chip fr-chip--xs fr-chip--${off ? 'neutral' : 'good'}`}>
-                    {t(['reserved', 'sold', 'paused'].includes(status) ? `market.enum.status.${status}` : 'friends.card.notAvailable')}
+                title={title} sub={(
+                  <span className="tnum d-flex align-items-center gap-2">
+                    {fmt.money(price)}
+                    {status !== 'active' && (
+                      <span className={`fr-chip fr-chip--xs fr-chip--${off ? 'neutral' : 'good'}`}>
+                        {t(['reserved', 'sold', 'paused'].includes(status) ? `market.enum.status.${status}` : 'friends.card.notAvailable')}
+                      </span>
+                    )}
                   </span>
                 )} />
   )
